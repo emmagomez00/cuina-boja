@@ -3,7 +3,7 @@
 import * as THREE from '/vendor/three/three.module.js';
 
 const H = 0.9;           // alçada dels taulells
-const { LEVELS, CHEFS, CRATES, INGREDIENTS, STATION_PREP, targetTile, plateRecipe, keyIcon } = window.SHARED;
+const { LEVELS, CHEFS, LOOK, cleanLook, chefColor, CRATES, INGREDIENTS, STATION_PREP, targetTile, plateRecipe, keyIcon } = window.SHARED;
 // Entorn de cada nivell: on és la cuina
 const ENVS = ['garden', 'plaza', 'water', 'festival'];
 
@@ -276,8 +276,82 @@ function makeItem(it) {
 const itemSig = (it) => (it ? `${it.kind}|${it.name || ''}|${it.state || ''}|${(it.items || []).join(',')}` : '');
 
 // ---------- xefs ----------
+// ---------- personatges ----------
+// Cap d'animal modelat en 3D: ulls amb brillantor, morro, nas, orelles i galtes
+function animalHead(kind, fur) {
+  const g = new THREE.Group(), dark = '#1c1917';
+  g.add(mesh(geo('head', () => new THREE.SphereGeometry(0.22, 24, 16)), mat(fur)));
+  const eyes = new THREE.Group(); g.add(at(eyes, 0, 0.04, 0));
+  const eye = (x, y, z, r = 0.045) => {
+    eyes.add(at(ball(r, '#ffffff', { roughness: 0.3 }), x, y, z));
+    eyes.add(at(ball(+(r * 0.62).toFixed(4), dark, { roughness: 0.15 }), x, y, z + r * 0.55));
+    eyes.add(at(ball(+(r * 0.22).toFixed(4), '#ffffff', { emissive: '#ffffff' }), x - r * 0.25, y + r * 0.3, z + r * 0.98));
+  };
+  const add = (o, x, y, z) => { g.add(at(o, x, y, z)); return o; };
+  const squash = (o, sx, sy, sz) => { o.scale.set(sx, sy, sz); return o; };
+  const cone = (r, h, col) => mesh(geo(`cone${r},${h}`, () => new THREE.ConeGeometry(r, h, 14)), mat(col));
+  const muzzle = (col, sx = 1.25, sy = 0.85, sz = 0.8) => add(squash(ball(0.085, col), sx, sy, sz), 0, -0.05, 0.17);
+  const nose = (col = dark, y = -0.025, z = 0.245, r = 0.028) => add(squash(ball(r, col, { roughness: 0.3 }), 1.3, 0.9, 1), 0, y, z);
+  const smile = (y = -0.09, z = 0.215, big = false) => {
+    const m = mesh(geo(big ? 'smileW' : 'smile', () => new THREE.TorusGeometry(big ? 0.075 : 0.03, 0.009, 6, 16, Math.PI)), mat(dark));
+    m.rotation.z = Math.PI; return add(m, 0, y, z);
+  };
+  const cheeks = (y = -0.05, z = 0.165) => { for (const sx of [-1, 1]) add(squash(ball(0.035, '#fb7185'), 1, 0.6, 0.4), sx * 0.135, y, z); };
+  const roundEars = (col, inner) => { for (const sx of [-1, 1]) { add(ball(0.075, col), sx * 0.15, 0.17, 0); if (inner) add(squash(ball(0.045, inner), 1, 1, 0.5), sx * 0.15, 0.17, 0.04); } };
+  const pointEars = (r, h, col, inner, tip) => {
+    for (const sx of [-1, 1]) {
+      const e = cone(r, h, col); e.rotation.z = -sx * 0.28; add(e, sx * 0.13, 0.2, 0);
+      if (inner) { const i = cone(r * 0.55, h * 0.6, inner); i.rotation.z = -sx * 0.28; add(i, sx * 0.127, 0.19, r * 0.45); }
+      if (tip) { const t = cone(r * 0.42, h * 0.38, tip); t.rotation.z = -sx * 0.28; add(t, sx * 0.165, 0.27, 0); }
+    }
+  };
+  switch (kind) {
+    case 'bear': roundEars(fur, '#e8c39e'); muzzle('#e8c39e'); nose(); smile(); cheeks(); eye(-0.075, 0, 0.18); eye(0.075, 0, 0.18); break;
+    case 'cat':
+      pointEars(0.075, 0.15, fur, '#f9a8d4'); muzzle('#fff7ed', 1.3, 0.75, 0.7); nose('#f472b6', -0.03, 0.235, 0.02); smile(-0.085, 0.21); cheeks();
+      for (const sx of [-1, 1]) for (const dy of [-0.02, 0.01]) { const w = box(0.13, 0.006, 0.006, '#57534e'); w.rotation.z = sx * dy * 8; add(w, sx * 0.15, -0.045 + dy, 0.19); }
+      eye(-0.075, 0, 0.18); eye(0.075, 0, 0.18); break;
+    case 'frog':
+      for (const sx of [-1, 1]) add(ball(0.085, fur), sx * 0.09, 0.11, 0.09);
+      eyes.position.y = 0.11; eye(-0.09, 0, 0.14, 0.07); eye(0.09, 0, 0.14, 0.07);
+      smile(-0.05, 0.19, true); cheeks(-0.02, 0.18); break;
+    case 'fox': {
+      pointEars(0.085, 0.19, fur, '#fff7ed', dark);
+      for (const sx of [-1, 1]) add(squash(ball(0.09, '#fff7ed'), 1, 0.8, 0.8), sx * 0.07, -0.07, 0.13);
+      const sn = cone(0.085, 0.2, '#fff7ed'); sn.rotation.x = Math.PI / 2; add(sn, 0, -0.06, 0.25);
+      nose(dark, -0.06, 0.35, 0.025); eye(-0.08, 0.01, 0.175); eye(0.08, 0.01, 0.175); break;
+    }
+    case 'panda':
+      roundEars(dark); for (const sx of [-1, 1]) { const pch = squash(ball(0.06, dark), 0.8, 1.1, 0.5); pch.rotation.z = sx * 0.5; add(pch, sx * 0.078, 0.03, 0.17); }
+      muzzle('#ffffff'); nose(); smile(); cheeks(); eye(-0.078, 0, 0.19, 0.04); eye(0.078, 0, 0.19, 0.04); break;
+    case 'penguin': {
+      add(squash(ball(0.17, '#f8fafc'), 1.15, 0.95, 0.7), 0, -0.03, 0.085);
+      const bk = cone(0.05, 0.12, '#f59e0b'); bk.rotation.x = Math.PI / 2; add(bk, 0, -0.05, 0.26);
+      cheeks(-0.06, 0.18); eye(-0.075, 0, 0.18); eye(0.075, 0, 0.18); break;
+    }
+    case 'rabbit':
+      for (const sx of [-1, 1]) {
+        const e = mesh(geo('rabear', () => new THREE.CapsuleGeometry(0.045, 0.2, 4, 10)), mat(fur)); e.rotation.z = -sx * 0.15; add(e, sx * 0.075, 0.3, 0);
+        const i = squash(mesh(geo('rabear', () => new THREE.CapsuleGeometry(0.045, 0.2, 4, 10)), mat('#f9a8d4')), 0.55, 0.85, 0.4); i.rotation.z = -sx * 0.15; add(i, sx * 0.075, 0.3, 0.03);
+      }
+      muzzle('#ffffff', 1.2, 0.8, 0.7); nose('#f472b6', -0.03, 0.235, 0.02); smile(-0.085, 0.21);
+      for (const sx of [-1, 1]) add(box(0.028, 0.035, 0.01, '#ffffff'), sx * 0.016, -0.115, 0.2);
+      cheeks(); eye(-0.075, 0, 0.18); eye(0.075, 0, 0.18); break;
+    case 'pig': {
+      for (const sx of [-1, 1]) { const e = cone(0.06, 0.11, '#f472b6'); e.rotation.z = -sx * 0.6; e.rotation.x = 0.4; add(e, sx * 0.14, 0.18, 0.03); }
+      const sn = cyl(0.07, 0.075, 0.07, '#f472b6', 20); sn.rotation.x = Math.PI / 2; add(sn, 0, -0.04, 0.21);
+      for (const sx of [-1, 1]) add(ball(0.014, '#9d174d'), sx * 0.025, -0.04, 0.247);
+      smile(-0.11, 0.19); cheeks(-0.06, 0.17); eye(-0.08, 0.01, 0.18); eye(0.08, 0.01, 0.18); break;
+    }
+  }
+  return { g, eyes };
+}
+
 function makeChef(info, isMe) {
-  const ch = CHEFS[info.chef];
+  const look = cleanLook(info.look);
+  const an = CHEFS[info.chef];
+  const ch = { ...an, color: chefColor({ chef: info.chef, look }) };
+  const apronCol = LOOK.aprons[look.a];
   const root = new THREE.Group();
   // Anell de color de cada jugador
   const ring = new THREE.Mesh(geo('ring', () => new THREE.RingGeometry(0.34, 0.46, 40)), new THREE.MeshBasicMaterial({ color: ch.color, transparent: true, opacity: 0.95 }));
@@ -286,26 +360,109 @@ function makeChef(info, isMe) {
     const outer = new THREE.Mesh(geo('ring2', () => new THREE.RingGeometry(0.46, 0.5, 40)), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
     outer.rotation.x = -Math.PI / 2; root.add(at(outer, 0, 0.016, 0));
   }
-  const body = new THREE.Group(); root.add(body);       // gira cap on mira el xef
+  const body = new THREE.Group(); root.add(body);       // tot el xef gira cap on mira
   const torso = mesh(geo('torso', () => new THREE.CapsuleGeometry(0.2, 0.22, 6, 16)), mat(ch.color)); body.add(at(torso, 0, 0.36, 0));
-  const apron = mesh(geo('apron', () => new THREE.CylinderGeometry(0.215, 0.235, 0.3, 20, 1, true, -Math.PI / 2.2, Math.PI / 1.1)), mat('#ffffff', { side: THREE.DoubleSide }));
+  const apron = mesh(geo('apron', () => new THREE.CylinderGeometry(0.215, 0.235, 0.3, 20, 1, true, -Math.PI / 2.2, Math.PI / 1.1)), mat(apronCol, { side: THREE.DoubleSide }));
   body.add(at(apron, 0, 0.3, 0));
+  body.add(at(box(0.1, 0.06, 0.012, apronCol === '#ffffff' ? '#e7e5e4' : apronCol), 0, 0.25, 0.235)); // butxaca
+  for (const y of [0.47, 0.53]) body.add(at(ball(0.017, '#f8fafc'), 0, y, 0.205));                   // botons
   const armL = ball(0.085, ch.color), armR = ball(0.085, ch.color);
+  for (const a of [armL, armR]) a.add(at(ball(0.052, an.fur), 0, -0.045, 0.05));                    // mans
   body.add(at(armL, -0.23, 0.42, 0.12)); body.add(at(armR, 0.23, 0.42, 0.12));
-  for (const sx of [-0.1, 0.1]) body.add(at(ball(0.075, '#334155'), sx, 0.07, 0.03));
-  const head = ball(0.22, ch.color); root.add(at(head, 0, 0.78, 0));
-  // Cara de l'animal: un sprite davant del cap, sempre mirant a la càmera
-  root.add(at(sprite(emojiTex(ch.emoji), 0.5, false), 0, 0.79, 0.1));
-  // Barret de xef
-  root.add(at(cyl(0.15, 0.14, 0.18, '#ffffff', 18), 0, 1.02, 0));
-  const puff = ball(0.2, '#ffffff'); puff.scale.y = 0.75; root.add(at(puff, 0, 1.15, 0));
-  for (const [dx, dz] of [[-0.1, 0], [0.1, 0], [0, 0.08]]) root.add(at(ball(0.11, '#ffffff'), dx, 1.18, dz));
+  const shoe = () => { const f = ball(0.075, '#3f2a1d'); f.scale.set(1, 0.6, 1.35); return f; };
+  const footL = at(shoe(), -0.1, 0.05, 0.03), footR = at(shoe(), 0.1, 0.05, 0.03); body.add(footL, footR);
+  const top = new THREE.Group(); body.add(top);
+  const head = animalHead(an.kind, an.fur); top.add(at(head.g, 0, 0.78, 0));
+  addHat(top, look.h, ch.color);
+  addExtra(top, body, look.x, ch.color);
   // Nom
-  root.add(at(sprite(labelTex(info.name, isMe ? '#16a34a' : ch.color), 0.85), 0, 1.33, 0));
+  root.add(at(sprite(labelTex(info.name, isMe ? '#16a34a' : ch.color), 0.85), 0, 1.38, 0));
   const hand = new THREE.Group(); body.add(at(hand, 0, 0.5, 0.36));  // on porta les coses
   const knife = sprite(emojiTex('🔪'), 0.34); knife.visible = false; root.add(knife);
   root.scale.setScalar(1.15);
-  return { root, body, hand, knife, armL, armR, held: null, sig: '', last: null };
+  return { root, body, top, hand, knife, armL, armR, footL, footR, eyes: head.eyes, blink: Math.random() * 4000, held: null, sig: '', last: null };
+}
+// Animació comuna: parpelleig i passes
+function animateChef(c, now, walking) {
+  c.eyes.scale.y = (now + c.blink) % 3700 < 120 ? 0.12 : 1;
+  const st = walking ? Math.sin(now / 75) : 0;
+  c.footL.position.z = 0.03 + st * 0.08; c.footR.position.z = 0.03 - st * 0.08;
+  c.footL.position.y = 0.05 + Math.max(0, st) * 0.05; c.footR.position.y = 0.05 + Math.max(0, -st) * 0.05;
+  c.top.rotation.x = walking ? 0.06 : Math.sin(now / 700 + c.blink) * 0.03;
+}
+
+// Barrets i complements del xef (personalització)
+function addHat(root, h, color) {
+  if (h === 0) { // barret de xef
+    root.add(at(cyl(0.15, 0.14, 0.18, '#ffffff', 18), 0, 1.02, 0));
+    const puff = ball(0.2, '#ffffff'); puff.scale.y = 0.75; root.add(at(puff, 0, 1.15, 0));
+    for (const [dx, dz] of [[-0.1, 0], [0.1, 0], [0, 0.08]]) root.add(at(ball(0.11, '#ffffff'), dx, 1.18, dz));
+  } else if (h === 1) { // gorra
+    const capCol = color === '#f1f5f9' ? '#ef4444' : '#f8fafc';
+    const top = mesh(geo('hatdome', () => new THREE.SphereGeometry(0.205, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2)), mat(capCol));
+    root.add(at(top, 0, 0.9, 0));
+    const brim = cyl(0.13, 0.13, 0.025, capCol, 20); brim.scale.z = 1.2; root.add(at(brim, 0, 0.91, 0.2));
+    root.add(at(ball(0.03, color), 0, 1.1, 0));
+  } else if (h === 2) { // corona
+    const gold = mat('#facc15', { metalness: 0.6, roughness: 0.3 });
+    root.add(at(mesh(geo('crown', () => new THREE.CylinderGeometry(0.17, 0.16, 0.12, 20, 1, true)), gold), 0, 1.01, 0));
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2, sp = mesh(geo('spike', () => new THREE.ConeGeometry(0.045, 0.1, 6)), gold);
+      root.add(at(sp, Math.sin(a) * 0.15, 1.11, Math.cos(a) * 0.15));
+    }
+    root.add(at(ball(0.035, '#ef4444', { emissive: '#7f1d1d' }), 0, 1.02, 0.17));
+  } else if (h === 3) { // barret de copa
+    root.add(at(cyl(0.25, 0.25, 0.025, '#1f2937', 24), 0, 0.97, 0));
+    root.add(at(cyl(0.14, 0.15, 0.28, '#1f2937', 20), 0, 1.11, 0));
+    root.add(at(cyl(0.152, 0.152, 0.05, '#dc2626', 20), 0, 1.01, 0));
+  }
+}
+function addExtra(top, body, x, color) {
+  if (x === 1) { // ulleres de sol en 3D
+    const frame = mat('#111827', { roughness: 0.2, metalness: 0.3 });
+    for (const sx of [-1, 1]) { const l = mesh(geo('lens', () => new THREE.CylinderGeometry(0.055, 0.055, 0.02, 20)), frame); l.rotation.x = Math.PI / 2; top.add(at(l, sx * 0.076, 0.82, 0.22)); }
+    top.add(at(box(0.05, 0.014, 0.014, frame), 0, 0.83, 0.225));
+  } else if (x === 2) { // bigoti
+    for (const sx of [-1, 1]) {
+      const m = ball(0.05, '#3f2a1d'); m.scale.set(1.5, 0.55, 0.7); m.rotation.z = sx * 0.35; top.add(at(m, sx * 0.055, 0.715, 0.235));
+    }
+  } else if (x === 3) { // corbatí
+    const red = color === '#ef4444' ? '#facc15' : '#ef4444';
+    for (const sx of [-1, 1]) {
+      const c = mesh(geo('bow', () => new THREE.ConeGeometry(0.06, 0.1, 4)), mat(red)); c.rotation.z = sx * Math.PI / 2; body.add(at(c, sx * 0.05, 0.57, 0.19));
+    }
+    body.add(at(ball(0.03, red), 0, 0.57, 0.21));
+  } else if (x === 4) { // bufanda
+    const sc = color === '#3b82f6' ? '#facc15' : '#2563eb';
+    const ring = mesh(geo('scarf', () => new THREE.TorusGeometry(0.16, 0.05, 8, 20)), mat(sc)); ring.rotation.x = Math.PI / 2;
+    body.add(at(ring, 0, 0.58, 0));
+    body.add(at(box(0.08, 0.2, 0.04, sc), 0.08, 0.46, 0.19));
+  }
+}
+
+// Vista prèvia del xef per a l'editor de personatge (es crea en obrir-lo i es destrueix en tancar-lo)
+function createChefPreview(canvas) {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(1.5, devicePixelRatio || 1));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  const scene = new THREE.Scene();
+  scene.add(new THREE.HemisphereLight('#fff7ed', '#7c5a3a', 1.8));
+  const sun = new THREE.DirectionalLight('#ffffff', 2); sun.position.set(2, 4, 5); scene.add(sun);
+  const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+  camera.position.set(0, 3.1, 3.1); camera.lookAt(0, 0.68, 0);
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(0.75, 40), new THREE.MeshStandardMaterial({ color: '#e7d3b6' }));
+  floor.rotation.x = -Math.PI / 2; scene.add(floor);
+  let chef = null, raf = 0;
+  function set(info) { if (chef) scene.remove(chef.root); chef = makeChef(info, false); scene.add(chef.root); }
+  function frame(now) {
+    raf = requestAnimationFrame(frame);
+    const w = canvas.clientWidth, h = canvas.clientHeight, pr = renderer.getPixelRatio();
+    if (w && h && (canvas.width !== Math.round(w * pr) || canvas.height !== Math.round(h * pr))) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+    if (chef) { chef.body.rotation.y = Math.sin(now / 900) * 0.6; chef.root.position.y = Math.abs(Math.sin(now / 300)) * 0.04; animateChef(chef, now, false); }
+    renderer.render(scene, camera);
+  }
+  raf = requestAnimationFrame(frame);
+  return { set, dispose() { cancelAnimationFrame(raf); renderer.dispose(); renderer.forceContextLoss(); } };
 }
 
 // ---------- barres de progrés ----------
@@ -713,7 +870,7 @@ export function createView(canvas) {
       if (!info) continue;
       seen.add(p.id);
       let c = chefs.get(p.id);
-      const key = `${info.chef}|${info.name}`;
+      const key = `${info.chef}|${info.name}|${JSON.stringify(info.look)}`;
       if (!c || c.key !== key) {
         if (c) scene.remove(c.root);
         c = makeChef(info, p.id === me); c.key = key;
@@ -725,7 +882,14 @@ export function createView(canvas) {
       const moved = c.last ? Math.hypot(pos.x - c.last.x, pos.y - c.last.y) : 0;
       c.last = { x: pos.x, y: pos.y };
       const walking = moved > 0.002;
-      c.root.position.set(pos.x, walking ? Math.abs(Math.sin(now / 75)) * 0.06 : 0, pos.y);
+      const jt = c.jumpT ? (now - c.jumpT) / 450 : 1;
+      c.root.position.set(pos.x, (walking ? Math.abs(Math.sin(now / 75)) * 0.06 : 0) + (jt < 1 ? Math.sin(Math.PI * jt) * 0.35 : 0), pos.y);
+      animateChef(c, now, walking);
+      if (c.emo) {
+        const k = (now - c.emoT) / 2200;
+        if (k >= 1) { c.root.remove(c.emo); c.emo.material.dispose(); c.emo = null; }
+        else { const sc = Math.min(1, k * 7) * 0.85; c.emo.scale.set(sc, sc, 1); c.emo.position.y = 1.62 + Math.min(1, k * 3) * 0.12; c.emo.material.opacity = k > 0.8 ? (1 - k) / 0.2 : 1; }
+      }
       c.body.rotation.z = walking ? Math.sin(now / 75) * 0.06 : 0;
       const swing = walking ? Math.sin(now / 75) * 0.07 : 0;
       c.armL.position.z = 0.12 + swing; c.armR.position.z = 0.12 - swing;
@@ -751,8 +915,16 @@ export function createView(canvas) {
     renderer.render(scene, camera);
   }
 
-  return { render, resize, build, burst };
+  // Emoticona sobre el cap d'un xef (i un saltet d'alegria)
+  function emote(id, e, jump = true) {
+    const c = chefs.get(id); if (!c) return;
+    if (c.emo) { c.root.remove(c.emo); c.emo.material.dispose(); }
+    c.emo = sprite(bubbleTex(e), 0.85); c.emo.material.depthTest = false; c.emo.renderOrder = 20;
+    c.root.add(at(c.emo, 0, 1.62, 0)); c.emoT = performance.now();
+    if (jump) c.jumpT = performance.now();
+  }
+  return { render, resize, build, burst, emote };
 }
 
 // Peces reutilitzades pel mapa de nivells 3D
-export { THREE, tree, bush, lantern, lilyPad, bunting, makeChef, mat, mesh, geo, box, cyl, ball, at, sprite, emojiTex, bubbleTex, grassTex, waterTex, roofTex, brickTex, woodTex, stoneTex };
+export { createChefPreview, THREE, tree, bush, lantern, lilyPad, bunting, makeChef, mat, mesh, geo, box, cyl, ball, at, sprite, emojiTex, bubbleTex, grassTex, waterTex, roofTex, brickTex, woodTex, stoneTex };

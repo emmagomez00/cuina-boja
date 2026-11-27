@@ -1,8 +1,9 @@
 // Cuina Boja — client (mòdul ES: carrega la vista 3D)
+import { createChefPreview } from './view3d.js';
 import { createView } from './view3d.js';
 import { createMapView } from './mapview3d.js';
 import { music, sfx, toggleMute, isMuted, unlock, audioState } from './audio.js';
-const { LEVELS, CHEFS, CRATES, INGREDIENTS, STATION_PREP, MAX_PLAYERS, moveChef, targetTile, plateRecipe, recipe, keyIcon } = SHARED;
+const { LEVELS, CHEFS, LOOK, cleanLook, chefColor, CRATES, INGREDIENTS, STATION_PREP, MAX_PLAYERS, moveChef, targetTile, plateRecipe, recipe, keyIcon } = SHARED;
 const socket = io();
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -48,7 +49,7 @@ function join(code) {
   localStorage.setItem('cuina-name', name);
   unlock();
   goLandscape();
-  socket.emit('join', { name, code, progress: loadProgress() }, (res) => {
+  socket.emit('join', { name, code, progress: loadProgress(), ...savedChef() }, (res) => {
     if (res.error) return ($('home-error').textContent = res.error);
     me = res.id;
     history.replaceState(null, '', `?sala=${res.code}`);
@@ -70,9 +71,57 @@ CHEFS.forEach((c, i) => {
   const b = document.createElement('button');
   b.className = 'chef'; b.dataset.i = i; b.style.setProperty('--c', c.color);
   b.textContent = c.emoji; b.title = c.name;
-  b.onclick = () => socket.emit('chef', i);
+  b.onclick = () => { socket.emit('chef', i); saveChef({ chef: i }); };
   $('chefs').appendChild(b);
 });
+
+// =================== EDITOR DEL XEF ===================
+// L'elecció es guarda al dispositiu i s'envia en entrar a qualsevol cuina
+function savedChef() {
+  try { const s = JSON.parse(localStorage.getItem('cuina-chef')) || {}; return { chef: Number.isInteger(s.chef) ? s.chef : undefined, look: cleanLook(s.look) }; }
+  catch { return { look: cleanLook(null) }; }
+}
+function saveChef(part) { localStorage.setItem('cuina-chef', JSON.stringify({ ...savedChef(), ...part })); }
+let preview = null;
+const myInfo = () => room?.players.find((p) => p.id === me);
+function optButtons(id, items, cur, onPick) {
+  const el = $(id); el.innerHTML = '';
+  items.forEach((it, i) => {
+    const b = document.createElement('button');
+    b.className = 'opt' + (it.swatch ? ' swatch' : '') + (i === cur ? ' on' : '');
+    if (it.swatch) b.style.background = it.swatch; else b.textContent = it.label;
+    b.title = it.title || ''; b.setAttribute('aria-label', it.title || it.label || '');
+    if (it.taken) b.classList.add('taken');
+    b.onclick = () => { onPick(i); sfx('grab'); };
+    el.appendChild(b);
+  });
+}
+function renderCustom() {
+  const p = myInfo(); if (!p) return;
+  const look = cleanLook(p.look), setLook = (k, v) => { const l = { ...look, [k]: v }; socket.emit('look', l); saveChef({ look: l }); };
+  optButtons('opt-animal', CHEFS.map((c) => ({ label: c.emoji, title: c.name, taken: room.players.some((q) => q.chef === CHEFS.indexOf(c) && q.id !== me) })), p.chef,
+    (i) => { socket.emit('chef', i); saveChef({ chef: i }); });
+  optButtons('opt-color', [{ label: CHEFS[p.chef].emoji, title: 'Color de l\'animal' }, ...LOOK.colors.map((c) => ({ swatch: c, title: c }))], look.c + 1, (i) => setLook('c', i - 1));
+  optButtons('opt-apron', LOOK.aprons.map((c) => ({ swatch: c, title: 'Davantal' })), look.a, (i) => setLook('a', i));
+  optButtons('opt-hat', LOOK.hats.map((h) => ({ label: h.emoji, title: h.name })), look.h, (i) => setLook('h', i));
+  optButtons('opt-extra', LOOK.extras.map((h) => ({ label: h.emoji, title: h.name })), look.x, (i) => setLook('x', i));
+  $('custom-name').textContent = `${CHEFS[p.chef].name} · ${LOOK.hats[look.h].name}`;
+  preview?.set({ chef: p.chef, look, name: p.name });
+}
+function openCustom() {
+  $('custom').classList.add('open');
+  if (!preview) try { preview = createChefPreview($('custom3d')); } catch (e) { console.warn(e); }
+  renderCustom();
+}
+function closeCustom() { $('custom').classList.remove('open'); preview?.dispose(); preview = null; }
+$('btn-custom').onclick = openCustom;
+$('custom-ok').onclick = closeCustom;
+$('custom').onclick = (e) => { if (e.target === $('custom')) closeCustom(); };
+$('custom-random').onclick = () => {
+  const r = (n) => Math.floor(Math.random() * n);
+  const l = { c: r(LOOK.colors.length + 1) - 1, a: r(LOOK.aprons.length), h: r(LOOK.hats.length), x: r(LOOK.extras.length) };
+  socket.emit('look', l); saveChef({ look: l }); sfx('grab');
+};
 
 // Mapa de nivells en 3D (illa amb una caseta per a cada cuina)
 const mapView = createMapView($('map3d'), $('map-nodes'), (i) => {
@@ -86,7 +135,8 @@ function renderWorld() {
   const pr = room.progress, isHost = room.hostId === me;
   if (selectedLevel === null || selectedLevel > pr.unlocked) selectedLevel = Math.min(pr.unlocked, room.level ?? 0);
   const mine = room.players.find((p) => p.id === me);
-  mapView.update({ progress: pr, selected: selectedLevel, chef: mine && { chef: mine.chef, name: mine.name } });
+  mapView.update({ progress: pr, selected: selectedLevel, chef: mine && { chef: mine.chef, name: mine.name, look: mine.look } });
+  if ($('custom').classList.contains('open')) renderCustom();
 
   const l = LEVELS[selectedLevel], best = pr.best[selectedLevel] || 0;
   const recs = [...new Set(l.recipes)].map((id) => { const r = recipe(id); return `<span>${r.icon} ${r.name}</span>`; }).join('');
@@ -111,7 +161,7 @@ function renderMap() {
   });
   $('team-count').textContent = `(${room.players.length}/${MAX_PLAYERS})`;
   $('players').innerHTML = room.players.map((p) =>
-    `<li style="background:${CHEFS[p.chef].color}">${CHEFS[p.chef].emoji} ${esc(p.name)}${p.id === room.hostId ? ' 👑' : ''}</li>`).join('');
+    `<li style="background:${chefColor(p)}">${CHEFS[p.chef].emoji} ${esc(p.name)}${p.id === room.hostId ? ' 👑' : ''}</li>`).join('');
   renderWorld();
 }
 
@@ -169,6 +219,15 @@ socket.on('state', (s) => {
   renderOrders();
 });
 socket.on('toast', ({ text, kind }) => { toast(text, kind); if (kind === 'warn') sfx('warn'); });
+// Emoticones: els xefs es comuniquen sense parar de cuinar
+const EMOTES = ['👍', '😂', '😱', '❤️'];
+let lastEmote = 0;
+function sendEmote(i) { const t = performance.now(); if (t - lastEmote < 600) return; lastEmote = t; socket.emit('emote', i); }
+EMOTES.forEach((e, i) => {
+  const b = document.createElement('button'); b.textContent = e; b.title = `Emoticona (${i + 1})`;
+  b.onclick = () => sendEmote(i); $('emotes').appendChild(b);
+});
+socket.on('emote', ({ id, i }) => { view.emote(id, EMOTES[i]); sfx('grab'); });
 socket.on('sfx', (name) => {
   sfx(name);
   if (name === 'fail' && room) { const m = LEVELS[room.level].map, y = m.findIndex((r) => r.includes('W')); if (y >= 0) view.burst('fail', m[y].indexOf('W') + 0.5, y + 0.5, '−10'); }
@@ -176,6 +235,7 @@ socket.on('sfx', (name) => {
 socket.on('served', ({ recipe: id, pts, by, x, y }) => {
   const r = recipe(id);
   if (x != null) view.burst('served', x + 0.5, y + 0.5, `+${pts}`);
+  const who = room?.players.find((q) => q.name === by); if (who) view.emote(who.id, '😋');
   toast(`${r.icon} ${by} ha servit ${r.name}! +${pts}`, 'good');
   sfx('served');
 });
@@ -242,6 +302,7 @@ addEventListener('keydown', (e) => {
   if (MOVE[e.code]) { keys[e.code] = true; e.preventDefault(); }
   if ((e.code === 'Space' || e.code === 'KeyE') && !e.repeat) { e.preventDefault(); grab(); }
   if (USE_KEYS.includes(e.code)) { e.preventDefault(); setUse(true); }
+  const d = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code); if (d >= 0 && !e.repeat) sendEmote(d);
 });
 addEventListener('keyup', (e) => { keys[e.code] = false; if (USE_KEYS.includes(e.code)) setUse(false); });
 addEventListener('blur', () => { Object.keys(keys).forEach((k) => (keys[k] = false)); setUse(false); });
@@ -343,7 +404,7 @@ function renderIntro() {
   $('intro-tip').textContent = l.name.includes('Festival') ? '💡 La cuina està partida: passeu-vos el menjar pel taulell del mig!' : '💡 Repartiu-vos la feina: un talla, un altre cuina i un altre serveix!';
   const ready = new Set(room.ready || []), isHost = room.hostId === me, imReady = ready.has(me);
   $('intro-players').innerHTML = room.players.map((p) =>
-    `<li style="background:${CHEFS[p.chef].color}">${ready.has(p.id) ? '✅' : '⏳'} ${CHEFS[p.chef].emoji} ${esc(p.name)}</li>`).join('');
+    `<li style="background:${chefColor(p)}">${ready.has(p.id) ? '✅' : '⏳'} ${CHEFS[p.chef].emoji} ${esc(p.name)}</li>`).join('');
   $('btn-ready').disabled = imReady;
   $('btn-ready').textContent = imReady ? 'Esperant els altres… ⏳' : 'Entesos, estic llest! ✅';
   $('btn-start').style.display = isHost && room.players.length > 1 ? 'inline-block' : 'none';

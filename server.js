@@ -39,7 +39,7 @@ function newCode() {
 const roomView = (room) => ({
   code: room.code, state: room.state, hostId: room.hostId, level: room.level,
   progress: room.progress, result: room.result, ready: room.ready ? [...room.ready] : [],
-  players: room.order.map((id) => { const p = room.players.get(id); return { id, name: p.name, chef: p.chef }; }),
+  players: room.order.map((id) => { const p = room.players.get(id); return { id, name: p.name, chef: p.chef, look: p.look }; }),
 });
 const sendRoom = (room) => io.to(room.code).emit('room', roomView(room));
 const toast = (target, text, kind = 'info') => io.to(target).emit('toast', { text, kind });
@@ -235,7 +235,7 @@ setInterval(() => { for (const room of rooms.values()) if (room.state === 'playi
 io.on('connection', (socket) => {
   let room = null;
 
-  socket.on('join', ({ name, code, progress }, ack) => {
+  socket.on('join', ({ name, code, progress, chef: wantChef, look }, ack) => {
     if (room) return;
     name = String(name || '').trim().slice(0, 14);
     if (!name) return ack?.({ error: 'Escriu un nom.' });
@@ -252,9 +252,10 @@ io.on('connection', (socket) => {
     }
     const taken = new Set([...room.players.values()].map((p) => p.chef));
     let chef = 0; while (taken.has(chef) && chef < S.CHEFS.length - 1) chef++;
+    if (Number.isInteger(wantChef) && wantChef >= 0 && wantChef < S.CHEFS.length && !taken.has(wantChef)) chef = wantChef;
     const lvl = S.LEVELS[room.level];
     const [x, y] = lvl.spawns[room.order.length % lvl.spawns.length];
-    room.players.set(socket.id, { name, chef, x, y, fx: 0, fy: 1, holding: null, use: false, chopping: false });
+    room.players.set(socket.id, { name, chef, look: S.cleanLook(look), x, y, fx: 0, fy: 1, holding: null, use: false, chopping: false });
     room.order.push(socket.id);
     socket.join(code);
     ack?.({ ok: true, id: socket.id, code });
@@ -266,6 +267,17 @@ io.on('connection', (socket) => {
     if (!room || room.state === 'playing') return;
     i = Number(i);
     if (i >= 0 && i < S.CHEFS.length) { room.players.get(socket.id).chef = i; sendRoom(room); }
+  });
+  socket.on('emote', (i) => {
+    if (!room || room.state !== 'playing') return;
+    i = Number(i); if (!(Number.isInteger(i) && i >= 0 && i < 6)) return;
+    const p = room.players.get(socket.id), t = Date.now();
+    if (p.lastEmote && t - p.lastEmote < 600) return;
+    p.lastEmote = t; io.to(room.code).emit('emote', { id: socket.id, i });
+  });
+  socket.on('look', (l) => {
+    if (!room || room.state === 'playing') return;
+    room.players.get(socket.id).look = S.cleanLook(l); sendRoom(room);
   });
   // L'amfitrió tria un nivell del mapa (només si està desbloquejat)
   socket.on('play', (i) => {

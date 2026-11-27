@@ -250,3 +250,34 @@ input:focus { border-color: var(--a2); }
 .home-qr span { font-weight: 800; font-size: 15px; line-height: 1.3; color: #3b2416; text-align: left; }
 .has-touch .home-qr { display: none; }
 .compact .home-qr img { width: 84px; height: 84px; }
+
+/* Editor del xef */
+.custom-btn { margin-top: 8px; }
+.custom { position: absolute; inset: 0; z-index: 30; display: none; align-items: center; justify-content: center; background: rgba(20, 10, 4, .55); padding: 12px; }
+.custom.open { display: flex; }
+.custom-card { display: flex; gap: 18px; width: min(860px, 100%); max-height: 100%; background: #fff8ee; border-radius: 22px; padding: 18px; box-shadow: 0 10px 0 rgba(0,0,0,.2); }
+.custom-preview { flex: 0 0 38%; display: flex; flex-direction: column; align-items: center; background: radial-gradient(circle at 50% 40%, #ffe7c2, #f5d2a0); border-radius: 18px; min-height: 0; }
+.custom-preview canvas { width: 100%; flex: 1; min-height: 200px; display: block; }
+.custom-name { font-weight: 800; color: #5b3a1e; margin: 0 0 10px; font-size: 14px; }
+.custom-opts { flex: 1; overflow-y: auto; min-width: 0; }
+.custom-title { margin: 0 0 6px; font-size: 22px; color: #3b2416; }
+.custom-opts .eyebrow { margin: 10px 0 4px; }
+.opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.opt { font: inherit; font-size: 22px; width: 42px; height: 42px; border-radius: 12px; border: 3px solid #e7d3b6; background: #fff; cursor: pointer; padding: 0; display: grid; place-items: center; }
+.opt.swatch { border-radius: 50%; }
+.opt.on { border-color: #f97316; box-shadow: 0 0 0 3px rgba(249,115,22,.35); transform: scale(1.08); }
+.opt.taken:not(.on) { opacity: .4; }
+.custom-foot { display: flex; gap: 10px; justify-content: flex-end; margin-top: 14px; }
+.compact .custom-card { padding: 10px; gap: 10px; }
+.compact .custom-preview canvas { min-height: 140px; }
+.compact .opt { width: 36px; height: 36px; font-size: 19px; }
+.compact .custom-title { font-size: 18px; }
+.compact .custom-opts .eyebrow { margin: 6px 0 3px; }
+#map { position: relative; }
+
+/* Emoticones durant la partida */
+.emotes { position: absolute; top: calc(max(8px, env(safe-area-inset-top)) + 54px); right: max(8px, env(safe-area-inset-right)); z-index: 7; display: flex; flex-direction: column; gap: 6px; }
+.emotes button { font: inherit; width: 44px; height: 44px; border-radius: 50%; border: 2px solid rgba(255,255,255,.6); background: rgba(30,18,10,.45); font-size: 22px; cursor: pointer; padding: 0; }
+.emotes button:active { transform: scale(.9); }
+.compact .emotes { gap: 4px; top: calc(max(6px, env(safe-area-inset-top)) + 46px); }
+.compact .emotes button { width: 38px; height: 38px; font-size: 19px; }

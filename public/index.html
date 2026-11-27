@@ -47,6 +47,7 @@
       <div class="chef-pick">
         <p class="eyebrow">El teu xef</p>
         <div id="chefs" class="chefs"></div>
+        <button id="btn-custom" class="btn tiny custom-btn">🎨 Personalitza</button>
       </div>
       <div class="team">
         <p class="eyebrow">Equip <span id="team-count"></span></p>
@@ -56,6 +57,20 @@
     <div class="world">
       <div class="map-stage"><canvas id="map3d"></canvas><div id="map-nodes" class="map-nodes"></div></div>
       <div id="level-info" class="level-info"></div>
+    </div>
+    <div id="custom" class="custom">
+      <div class="custom-card">
+        <div class="custom-preview"><canvas id="custom3d"></canvas><p id="custom-name" class="custom-name"></p></div>
+        <div class="custom-opts">
+          <h2 class="custom-title">Personalitza el teu xef</h2>
+          <p class="eyebrow">Animal</p><div id="opt-animal" class="opts"></div>
+          <p class="eyebrow">Color del vestit</p><div id="opt-color" class="opts"></div>
+          <p class="eyebrow">Davantal</p><div id="opt-apron" class="opts"></div>
+          <p class="eyebrow">Barret</p><div id="opt-hat" class="opts"></div>
+          <p class="eyebrow">Complement</p><div id="opt-extra" class="opts"></div>
+          <div class="custom-foot"><button id="custom-random" class="btn">🎲 A l'atzar</button><button id="custom-ok" class="btn primary">Fet! ✅</button></div>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -109,9 +124,10 @@
     </aside>
     <div class="stage"><canvas id="canvas"></canvas></div>
     <button id="mute" class="mute" title="So">🔊</button>
+    <div id="emotes" class="emotes" aria-label="Emoticones"></div>
     <div id="countdown" class="countdown"></div>
     <div id="toasts" class="toasts"></div>
-    <div id="keys-help" class="keys-help">WASD / fletxes: moure · <b>ESPAI</b>: agafar / deixar · <b>F</b> (mantenir): tallar</div>
+    <div id="keys-help" class="keys-help">WASD / fletxes: moure · <b>ESPAI</b>: agafar / deixar · <b>F</b> (mantenir): tallar · <b>1-4</b>: emoticones</div>
     <div id="touch" class="touch">
       <div id="stick" class="stick"><div id="knob" class="knob"></div></div>
       <div class="tbtns">

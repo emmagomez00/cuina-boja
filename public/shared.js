@@ -115,13 +115,34 @@
   ];
 
   const CHEFS = [
-    { name: 'Ós',      emoji: '🐻', color: '#f97316' },
-    { name: 'Gata',    emoji: '🐱', color: '#ec4899' },
-    { name: 'Granota', emoji: '🐸', color: '#22c55e' },
-    { name: 'Guineu',  emoji: '🦊', color: '#eab308' },
-    { name: 'Panda',   emoji: '🐼', color: '#64748b' },
-    { name: 'Pingüí',  emoji: '🐧', color: '#3b82f6' },
+    { name: 'Ós',      emoji: '🐻', color: '#f97316', kind: 'bear',    fur: '#9a6236' },
+    { name: 'Gata',    emoji: '🐱', color: '#ec4899', kind: 'cat',     fur: '#f2a65a' },
+    { name: 'Granota', emoji: '🐸', color: '#0ea5e9', kind: 'frog',    fur: '#5cc46a' },
+    { name: 'Guineu',  emoji: '🦊', color: '#eab308', kind: 'fox',     fur: '#f07a2a' },
+    { name: 'Panda',   emoji: '🐼', color: '#64748b', kind: 'panda',   fur: '#f8fafc' },
+    { name: 'Pingüí',  emoji: '🐧', color: '#3b82f6', kind: 'penguin', fur: '#27324a' },
+    { name: 'Conill',  emoji: '🐰', color: '#a855f7', kind: 'rabbit',  fur: '#eef0f3' },
+    { name: 'Porquet', emoji: '🐷', color: '#14b8a6', kind: 'pig',     fur: '#f9a8c9' },
   ];
+
+  // Personalització del xef: color del vestit, davantal, barret i complement
+  const LOOK = {
+    colors: ['#ef4444', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#3b82f6', '#8b5cf6', '#ec4899', '#a16207', '#f1f5f9', '#334155'],
+    aprons: ['#ffffff', '#fde68a', '#bfdbfe', '#fecaca', '#bbf7d0', '#292524'],
+    hats: [
+      { name: 'Barret de xef', emoji: '👨‍🍳' }, { name: 'Gorra', emoji: '🧢' }, { name: 'Corona', emoji: '👑' },
+      { name: 'Barret de copa', emoji: '🎩' }, { name: 'Sense barret', emoji: '🚫' },
+    ],
+    extras: [
+      { name: 'Res', emoji: '➖' }, { name: 'Ulleres de sol', emoji: '🕶️' }, { name: 'Bigoti', emoji: '🥸' },
+      { name: 'Corbatí', emoji: '🎀' }, { name: 'Bufanda', emoji: '🧣' },
+    ],
+  };
+  const int = (v, lo, hi, d) => (Number.isInteger(v) && v >= lo && v <= hi ? v : d);
+  // c = -1: el color de l'animal
+  const cleanLook = (l) => ({ c: int(l?.c, -1, LOOK.colors.length - 1, -1), a: int(l?.a, 0, LOOK.aprons.length - 1, 0),
+                              h: int(l?.h, 0, LOOK.hats.length - 1, 0), x: int(l?.x, 0, LOOK.extras.length - 1, 0) });
+  const chefColor = (p) => (p.look && p.look.c >= 0 ? LOOK.colors[p.look.c] : CHEFS[p.chef].color);
 
   const MAX_PLAYERS = 4;
   const CHOP_TIME = 2.5;  // s tallant
@@ -168,7 +189,7 @@
   // Casella davant del xef (on interactua)
   const targetTile = (x, y, fx, fy) => [Math.floor(x + fx * 0.8), Math.floor(y + fy * 0.8)];
 
-  const api = { INGREDIENTS, CRATES, STATION_PREP, RECIPES, LEVELS, CHEFS, MAX_PLAYERS, CHOP_TIME, SPEED, RADIUS,
+  const api = { INGREDIENTS, CRATES, STATION_PREP, RECIPES, LEVELS, CHEFS, LOOK, cleanLook, chefColor, MAX_PLAYERS, CHOP_TIME, SPEED, RADIUS,
                 ingKey, keyIcon, plateRecipe, recipe, isFloor, moveChef, targetTile };
   if (typeof module !== 'undefined') module.exports = api; else root.SHARED = api;
 })(this);

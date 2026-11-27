@@ -192,7 +192,7 @@ export function createMapView(canvas, overlay, onSelect) {
         (locked ? `<span class="mn-stars">🔒 bloquejat</span>` : `<span class="mn-stars">${[0, 1, 2].map((k) => (k < stars ? '⭐' : '☆')).join('')}</span>`);
     });
     if (s.chef) {
-      const key = `${s.chef.chef}|${s.chef.name}`;
+      const key = `${s.chef.chef}|${s.chef.name}|${JSON.stringify(s.chef.look)}`;
       if (key !== chefKey) { if (chef) scene.remove(chef.root); chef = makeChef(s.chef, true); chef.root.scale.setScalar(1.3); scene.add(chef.root); chefKey = key; chefFrom = chefTo = nodeT[s.selected]; chefT = 1; }
       if (nodeT[s.selected] !== chefTo) { chefFrom = currentT(); chefTo = nodeT[s.selected]; chefT = 0; }
     }
