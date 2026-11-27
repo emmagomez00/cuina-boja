@@ -3,7 +3,7 @@ import { createChefPreview } from './view3d.js';
 import { createView } from './view3d.js';
 import { createMapView } from './mapview3d.js';
 import { music, sfx, toggleMute, isMuted, unlock, audioState } from './audio.js';
-const { LEVELS, CHEFS, LOOK, cleanLook, chefColor, CRATES, INGREDIENTS, STATION_PREP, MAX_PLAYERS, moveChef, targetTile, plateRecipe, recipe, keyIcon } = SHARED;
+const { LEVELS, HAZARDS, CHEFS, LOOK, cleanLook, chefColor, CRATES, INGREDIENTS, STATION_PREP, MAX_PLAYERS, moveChef, targetTile, plateRecipe, recipe, keyIcon } = SHARED;
 const socket = io();
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -143,6 +143,7 @@ function renderWorld() {
   $('level-info').innerHTML = `
     <h3>${selectedLevel + 1}. ${l.icon} ${l.name}</h3>
     <p class="desc">${l.desc}</p>
+    ${l.hazards ? `<div class="hzs">${l.hazards.map((h) => `<span>${HAZARDS[h].icon} ${HAZARDS[h].name}</span>`).join('')}</div>` : ''}
     <div class="recs">${recs}</div>
     <div class="meta">🎯 Objectiu per passar: <b>${l.goal} punts</b> · ⏱️ ${Math.floor(l.time / 60)}:${String(l.time % 60).padStart(2, '0')}<br>🏆 Millor: ${best} punts</div>
     ${isHost ? `<button class="btn primary" id="play">Jugar aquest nivell 🍳</button>` : `<p class="wait">L'amfitrió tria el nivell i comença la partida</p>`}`;
@@ -379,10 +380,11 @@ function renderIntro() {
   $('intro-level').textContent = `Nivell ${room.level + 1} · ${l.icon} ${l.name}`;
   $('intro-goal').innerHTML = `🎯 Objectiu: <b>${l.goal} punts</b> en <b>${Math.floor(l.time / 60)}:${String(l.time % 60).padStart(2, '0')}</b> per desbloquejar la cuina següent`;
   $('intro-desc').textContent = l.desc;
-  const steps = [
+  const steps = (l.hazards || []).map((h) => [HAZARDS[h].icon, `<b>Complicació · ${HAZARDS[h].name}:</b> ${HAZARDS[h].text}`]);
+  steps.push(
     ['📋', `Mireu les <b>comandes</b> de l'esquerra. Cada una té un temps: si s'acaba, <b>−10 punts</b>.`],
     ['📦', 'Agafeu els <b>ingredients</b> de les caixes.'],
-  ];
+  );
   if (has('K')) steps.push(['🔪', 'Deixeu-los a la <b>taula de tallar</b> i mantingueu <b>TALLAR</b> fins que estiguin tallats.']);
   if (has('S')) steps.push(['🔥', `La carn i l'arròs van al <b>fogó</b>. Traieu-los quan surti ✅ o <b>es cremaran</b>!`]);
   if (has('O')) steps.push(['♨️', 'La massa va al <b>forn</b>. Vigileu que no es cremi!']);
@@ -401,7 +403,7 @@ function renderIntro() {
     : `<li><span>⌨️</span><p><b>WASD</b> o <b>fletxes</b>: moure's</p></li>
        <li><span>✋</span><p><b>ESPAI</b> o <b>E</b>: agafar, deixar i servir</p></li>
        <li><span>🔪</span><p><b>F</b> (mantenir premut): tallar</p></li>`;
-  $('intro-tip').textContent = l.name.includes('Festival') ? '💡 La cuina està partida: passeu-vos el menjar pel taulell del mig!' : '💡 Repartiu-vos la feina: un talla, un altre cuina i un altre serveix!';
+  $('intro-tip').textContent = l.hazards ? `⚠️ Nivell amb complicacions: ${l.hazards.map((h) => HAZARDS[h].icon + ' ' + HAZARDS[h].name).join(' · ')}. Coordineu-vos!` : l.name.includes('Festival') ? '💡 La cuina està partida: passeu-vos el menjar pel taulell del mig!' : '💡 Repartiu-vos la feina: un talla, un altre cuina i un altre serveix!';
   const ready = new Set(room.ready || []), isHost = room.hostId === me, imReady = ready.has(me);
   $('intro-players').innerHTML = room.players.map((p) =>
     `<li style="background:${chefColor(p)}">${ready.has(p.id) ? '✅' : '⏳'} ${CHEFS[p.chef].emoji} ${esc(p.name)}</li>`).join('');
@@ -412,7 +414,7 @@ function renderIntro() {
 }
 
 // =================== BUCLE ===================
-let lastT = performance.now(), lastSend = 0, lastTick = 0, lastChop = 0;
+let lastT = performance.now(), lastSend = 0, lastTick = 0, lastChop = 0, warnWas = false;
 $('mute').textContent = isMuted() ? '🔇' : '🔊';
 $('mute').onclick = () => { $('mute').textContent = toggleMute() ? '🔇' : '🔊'; };
 let renderErr = 0;
@@ -426,6 +428,7 @@ function loop(now) {
     music(live ? (game.t <= 30 ? 'intense' : 'calm') : null);
     const sec = Math.ceil(game.t);
     if (live && sec <= 10 && sec !== lastTick) { lastTick = sec; sfx('tick'); }
+    if (game.hz?.warn && !warnWas) sfx('warn'); warnWas = !!game.hz?.warn;
     const mine = game.players.find((p) => p.id === me);
     if (mine?.chopping && now - lastChop > 220) { lastChop = now; sfx('chop'); }
     if (local && !(game.cd > 0)) {

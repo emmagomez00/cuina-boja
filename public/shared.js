@@ -37,7 +37,7 @@
   ];
 
   // ---------- nivells ----------
-  // .  terra   C taulell   K taula de tallar   S fogó   O forn   P plats   W finestra   X escombraries
+  // .  terra   > < ^ v cinta transportadora   C taulell   K taula de tallar   S fogó   O forn   P plats   W finestra   X escombraries
   // Caixes: T tomàquet  L enciam  B pa  M carn  D massa  Q formatge  R arròs  F peix  N nori  U cogombre
   const LEVELS = [
     {
@@ -112,7 +112,94 @@
       recipes: ['burger', 'cheese', 'margarita', 'marinara', 'nigiri', 'sashimi'],
       goal: 100, stars: [100, 190, 280], time: 180,
     },
+    // ---------- Món 2: les mateixes cuines, però amb complicacions ----------
+    {
+      name: 'Cantina a les Fosques', icon: '🍔', hazards: ['dark'],
+      desc: 'Hamburgueses… però els llums fallen! Quan parpellegin, prepareu-vos per cuinar a les fosques.',
+      theme: { floor: ['#e7e5e4', '#d6d3d1'], counter: '#7c5a3a' },
+      map: [
+        'CCQCCTCCLCCBC',
+        'K...........C',
+        'K...C...C...M',
+        'C...C...C...C',
+        'S...C...C...S',
+        'S...........C',
+        'C...CCPCC...P',
+        'X...........W',
+        'CCCCCCCCCCCCW',
+      ],
+      spawns: [[2.5, 2.5], [10.5, 2.5], [2.5, 5.5], [10.5, 5.5]],
+      recipes: ['burger', 'cheese', 'green', 'deluxe', 'deluxe'],
+      goal: 90, stars: [90, 170, 250], time: 150,
+    },
+    {
+      name: 'Pizzeria dels Ratolins', icon: '🍕', hazards: ['mice'],
+      desc: 'Pizzes amb visita: els ratolins roben el menjar dels taulells. Acosteu-vos-hi per espantar-los!',
+      theme: { floor: ['#fef2f2', '#fde2e2'], counter: '#9f5f3a' },
+      map: [
+        'CCDCCQCCTCCHC',
+        'C...........K',
+        'C...........K',
+        'P...CCOCC...C',
+        'C...........C',
+        'P...CCOCC...X',
+        'C...........C',
+        'X...........W',
+        'CCCCCCCCCCCCW',
+      ],
+      holes: [[-0.7, 4.5], [13.7, 4.5]],
+      spawns: [[2.5, 2.5], [10.5, 2.5], [2.5, 6.5], [10.5, 6.5]],
+      recipes: ['marinara', 'quattro', 'margarita', 'margarita', 'funghi', 'funghi'],
+      goal: 90, stars: [90, 170, 250], time: 150,
+    },
+    {
+      name: 'Sushi en Flames', icon: '🍣', hazards: ['fire'], burnMul: 0.65,
+      desc: 'Sushi amb foc: si l\'arròs es crema, el fogó s\'encén i el foc s\'escampa pels taulells!',
+      theme: { floor: ['#ecfeff', '#d5f3f7'], counter: '#8b6b4a' },
+      map: [
+        'CCRCCFCCNCCUC',
+        'C...........C',
+        'C.SS....KK..C',
+        'C...........P',
+        'C...CCCCC...P',
+        'C...........C',
+        'C.KK....SS..C',
+        'X...........W',
+        'CCCCCCCCCCCCW',
+      ],
+      spawns: [[4.5, 3.5], [8.5, 3.5], [4.5, 5.5], [8.5, 5.5]],
+      recipes: ['nigiri', 'nigiri', 'maki', 'maki', 'sashimi'],
+      goal: 85, stars: [85, 160, 230], time: 150,
+    },
+    {
+      name: 'Gran Caos', icon: '🌀', hazards: ['belt', 'mice', 'fire'], burnMul: 0.8,
+      desc: 'La prova final: cintes transportadores, ratolins i foc alhora. Els ingredients són a l\'altra banda!',
+      theme: { floor: ['#f5f3ff', '#e9e4fb'], counter: '#6b4a2b' },
+      map: [
+        'CBCMCDCQCTCRCFC',
+        'K.............C',
+        'K.............X',
+        '>>>>>>>>>>>C...',
+        'C..............',
+        'S....CCOCC....C',
+        'S.............P',
+        'C....CCOCC....P',
+        'CCCCCCCCCCCXCWW',
+      ],
+      holes: [[-0.7, 5.5], [15.7, 4.5]],
+      spawns: [[3.5, 1.5], [3.5, 6.5], [10.5, 2.5], [11.5, 6.5]],
+      recipes: ['burger', 'cheese', 'margarita', 'marinara', 'nigiri', 'sashimi'],
+      goal: 110, stars: [110, 200, 290], time: 180,
+    },
   ];
+
+  // Complicacions dels nivells del Món 2
+  const HAZARDS = {
+    dark: { icon: '🌙', name: 'Apagades', text: `De tant en tant <b>s'apaguen els llums</b>. Quan parpellegin, prepareu-vos: cada xef porta un llum.` },
+    mice: { icon: '🐭', name: 'Ratolins', text: `Els <b>ratolins</b> roben el que deixeu als taulells. <b>Acosteu-vos-hi</b> per espantar-los i que ho deixin anar.` },
+    fire: { icon: '🔥', name: 'Foc', text: `Si el menjar <b>es crema</b>, el fogó s'encén i <b>el foc s'escampa</b>. Mantingueu <b>TALLAR / F</b> davant del foc per apagar-lo.` },
+    belt: { icon: '➡️', name: 'Cintes', text: `Les <b>cintes transportadores</b> mouen el que hi deixeu: passeu els ingredients a l'altra banda.` },
+  };
 
   const CHEFS = [
     { name: 'Ós',      emoji: '🐻', color: '#f97316', kind: 'bear',    fur: '#9a6236' },
@@ -189,7 +276,7 @@
   // Casella davant del xef (on interactua)
   const targetTile = (x, y, fx, fy) => [Math.floor(x + fx * 0.8), Math.floor(y + fy * 0.8)];
 
-  const api = { INGREDIENTS, CRATES, STATION_PREP, RECIPES, LEVELS, CHEFS, LOOK, cleanLook, chefColor, MAX_PLAYERS, CHOP_TIME, SPEED, RADIUS,
+  const api = { INGREDIENTS, CRATES, STATION_PREP, RECIPES, LEVELS, HAZARDS, CHEFS, LOOK, cleanLook, chefColor, MAX_PLAYERS, CHOP_TIME, SPEED, RADIUS,
                 ingKey, keyIcon, plateRecipe, recipe, isFloor, moveChef, targetTile };
   if (typeof module !== 'undefined') module.exports = api; else root.SHARED = api;
 })(this);

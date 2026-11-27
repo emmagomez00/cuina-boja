@@ -76,6 +76,7 @@ function startGame(room, level) {
   room.timeLeft = lvl.time;
   room.elapsed = 0;
   room.countdown = 3;      // 3, 2, 1… a cuinar!
+  room.hz = { mice: [], mouseSeq: 0, mouseT: 9, fire: new Map(), beltT: 0, darkT: 0 };
   room.result = null;
   room.order.forEach((id, i) => {
     const p = room.players.get(id);
@@ -124,6 +125,7 @@ function grab(room, p, sid) {
   const c = room.map[ty]?.[tx];
   if (!c || c === '.') return;
   const key = `${tx},${ty}`, h = p.holding, o = room.objects.get(key);
+  if (room.hz?.fire.has(key)) return toast(sid, '🔥 Està cremant! Mantén TALLAR / F per apagar-ho', 'warn');
 
   if (S.CRATES[c]) {
     const name = S.CRATES[c];
@@ -176,21 +178,40 @@ function tick(room) {
   if (room.countdown > 0) { room.countdown -= TICK; return emitState(room); }
   room.elapsed += TICK;
   room.timeLeft -= TICK;
+  const lvl = S.LEVELS[room.level], hz = lvl.hazards || [];
   // Fogons i forns
   for (const [key, o] of room.objects) {
-    if (o.kind !== 'ing' || o.state === 'burnt') continue;
+    if (o.kind !== 'ing' || room.hz.fire.has(key)) continue;
     const [x, y] = key.split(',').map(Number);
     const def = S.INGREDIENTS[o.name], need = S.STATION_PREP[room.map[y][x]];
     if (!need || need === 'chop' || def.prep !== need) continue;
+    if (o.state === 'burnt') {      // menjar cremat al foc: acaba encenent el fogó
+      if (hz.includes('fire') && (o.fireT = (o.fireT || 0) + TICK) >= 2) ignite(room, key);
+      continue;
+    }
     o.p += TICK;
-    if (o.p >= def.burn) { o.state = 'burnt'; toast(room.code, `S'ha cremat: ${def.name}! 🔥`, 'bad'); io.to(room.code).emit('sfx', 'burnt'); }
+    if (o.p >= def.burn * (lvl.burnMul || 1)) { o.state = 'burnt'; toast(room.code, `S'ha cremat: ${def.name}! 🔥`, 'bad'); io.to(room.code).emit('sfx', 'burnt'); }
     else if (o.p >= def.cook) o.state = 'cooked';
   }
+  if (hz.includes('fire')) stepFire(room);
+  if (hz.includes('mice')) stepMice(room, lvl);
+  if (hz.includes('belt') && (room.hz.beltT += TICK) >= 0.9) { room.hz.beltT = 0; stepBelts(room); }
+  if (hz.includes('dark')) room.hz.darkT += TICK;
   // Tallar
   for (const p of room.players.values()) {
     p.chopping = false;
     if (!p.use || p.holding) continue;
     const [tx, ty] = S.targetTile(p.x, p.y, p.fx, p.fy);
+    const fire = room.hz.fire.get(`${tx},${ty}`);
+    if (fire) {
+      p.chopping = true; fire.hp -= TICK / 1.6;
+      if (fire.hp <= 0) {
+        room.hz.fire.delete(`${tx},${ty}`);
+        const o = room.objects.get(`${tx},${ty}`); if (o?.state === 'burnt') room.objects.delete(`${tx},${ty}`);
+        toast(room.code, `${p.name} ha apagat el foc! 🧯`, 'good');
+      }
+      continue;
+    }
     if (room.map[ty]?.[tx] !== 'K') continue;
     const o = room.objects.get(`${tx},${ty}`);
     if (o?.kind === 'ing' && o.state === 'raw' && S.INGREDIENTS[o.name].prep === 'chop') {
@@ -218,15 +239,102 @@ function tick(room) {
   emitState(room);
 }
 
+// ---------------- complicacions ----------------
+// Foc: neix en un fogó amb menjar cremat, crema el que hi ha a sobre i s'escampa als taulells veïns
+function ignite(room, key) {
+  if (room.hz.fire.has(key) || room.hz.fire.size >= 6) return;
+  room.hz.fire.set(key, { hp: 1, t: 0, spread: 0 });
+  toast(room.code, '🔥 Foc a la cuina! Mantingueu TALLAR / F davant del foc per apagar-lo', 'bad');
+  io.to(room.code).emit('sfx', 'burnt');
+}
+function stepFire(room) {
+  for (const [key, f] of [...room.hz.fire]) {
+    f.t += TICK; f.spread += TICK;
+    f.hp = Math.min(1, f.hp + TICK * 0.04);          // si no l'apagueu, torna a créixer
+    const o = room.objects.get(key);
+    if (o && f.t > 3 && o.state !== 'burnt') room.objects.delete(key);   // el que hi ha a sobre es crema
+    if (f.spread >= 7) {
+      f.spread = 0;
+      const [x, y] = key.split(',').map(Number);
+      const next = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [x + dx, y + dy])
+        .filter(([nx, ny]) => { const c = room.map[ny]?.[nx]; return c && c !== '.' && c !== 'W' && !room.hz.fire.has(`${nx},${ny}`); });
+      if (next.length) ignite(room, next[Math.floor(Math.random() * next.length)].join(','));
+    }
+  }
+}
+// Ratolins: surten d'un forat, van a buscar menjar d'un taulell i se l'enduen. Si un xef s'hi acosta, fugen.
+const itemName = (o) => (o.kind === 'plate' ? 'un plat' : S.INGREDIENTS[o.name].name.toLowerCase());
+function mouseTarget(room) {
+  const opts = [...room.objects.keys()].filter((k) => { const [x, y] = k.split(',').map(Number); const c = room.map[y][x]; return c !== 'S' && c !== 'O' && !room.hz.fire.has(k); });
+  return opts.length ? opts[Math.floor(Math.random() * opts.length)] : null;
+}
+function stepMice(room, lvl) {
+  const hz = room.hz;
+  if ((hz.mouseT -= TICK) <= 0) {
+    hz.mouseT = Math.max(8, 15 - room.elapsed / 25);
+    const key = hz.mice.length < 2 && mouseTarget(room);
+    if (key) {
+      const [hx, hy] = lvl.holes[Math.floor(Math.random() * lvl.holes.length)];
+      const [x, y] = key.split(',').map(Number);
+      hz.mice.push({ id: ++hz.mouseSeq, x: hx, y: hy, hx, hy, tx: x + 0.5, ty: y + 0.5, key, carry: null, mode: 'in' });
+    }
+  }
+  for (const m of [...hz.mice]) {
+    // Espantat per un xef a prop
+    if (m.mode !== 'flee' && [...room.players.values()].some((p) => Math.hypot(p.x - m.x, p.y - m.y) < 1.05)) {
+      if (m.carry) {
+        if (!room.objects.has(m.carry.from)) room.objects.set(m.carry.from, m.carry.it);
+        toast(room.code, '🐭 Fora! El ratolí ho ha deixat anar', 'good');
+      }
+      Object.assign(m, { mode: 'flee', carry: null, tx: m.hx, ty: m.hy });
+    }
+    if (m.mode === 'in' && !room.objects.has(m.key)) {      // algú s'ho ha endut abans: busca una altra cosa
+      const k = mouseTarget(room);
+      if (k) { const [x, y] = k.split(',').map(Number); Object.assign(m, { key: k, tx: x + 0.5, ty: y + 0.5 }); }
+      else Object.assign(m, { mode: 'out', tx: m.hx, ty: m.hy });
+    }
+    const sp = (m.mode === 'flee' ? 3.6 : 2.1) * TICK, dx = m.tx - m.x, dy = m.ty - m.y, d = Math.hypot(dx, dy);
+    if (d > sp) { m.x += (dx / d) * sp; m.y += (dy / d) * sp; continue; }
+    m.x = m.tx; m.y = m.ty;
+    if (m.mode === 'in') {
+      const it = room.objects.get(m.key);
+      if (it) { room.objects.delete(m.key); m.carry = { it, from: m.key }; toast(room.code, `🐭 Un ratolí s'ha endut ${itemName(it)}!`, 'bad'); }
+      Object.assign(m, { mode: 'out', tx: m.hx, ty: m.hy });
+    } else hz.mice.splice(hz.mice.indexOf(m), 1);            // ha arribat al forat
+  }
+}
+// Cintes transportadores: cada pas mouen una casella el que hi ha a sobre
+const BELT = { '>': [1, 0], '<': [-1, 0], '^': [0, -1], 'v': [0, 1] };
+function stepBelts(room) {
+  const moves = [], claimed = new Set();
+  for (const [key, o] of room.objects) {
+    const [x, y] = key.split(',').map(Number), d = BELT[room.map[y][x]];
+    if (!d) continue;
+    const nk = `${x + d[0]},${y + d[1]}`, nc = room.map[y + d[1]]?.[x + d[0]];
+    if (nc && (BELT[nc] || nc === 'C') && !room.objects.has(nk) && !claimed.has(nk) && !room.hz.fire.has(nk)) { moves.push([key, nk, o]); claimed.add(nk); }
+  }
+  for (const [a, b, o] of moves) { room.objects.delete(a); room.objects.set(b, o); }
+}
+
 function emitState(room) {
   io.to(room.code).volatile.emit('state', {
     t: room.timeLeft, cd: Math.max(0, room.countdown), score: room.score, orders: room.orders,
+    hz: S.LEVELS[room.level].hazards ? hazardView(room) : undefined,
     objects: [...room.objects.entries()],
     players: room.order.map((id) => {
       const p = room.players.get(id);
       return { id, x: p.x, y: p.y, fx: p.fx, fy: p.fy, holding: p.holding, chopping: p.chopping };
     }),
   });
+}
+
+function hazardView(room) {
+  const ph = room.hz.darkT % 26;
+  return {
+    dark: ph >= 18, warn: ph >= 15.5 && ph < 18,
+    mice: room.hz.mice.map((m) => ({ id: m.id, x: +m.x.toFixed(2), y: +m.y.toFixed(2), carry: m.carry?.it || null, f: m.mode === 'flee' })),
+    fire: [...room.hz.fire].map(([k, f]) => [k, +f.hp.toFixed(2)]),
+  };
 }
 
 setInterval(() => { for (const room of rooms.values()) if (room.state === 'playing') tick(room); }, TICK * 1000);

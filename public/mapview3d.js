@@ -1,9 +1,9 @@
 // Cuina Boja — mapa de nivells en 3D: una illa amb un camí i una caseta per a cada cuina
-import { THREE, tree, bush, lantern, lilyPad, bunting, makeChef, mat, mesh, box, cyl, ball, at, waterTex, grassTex, roofTex, brickTex, woodTex, stoneTex } from './view3d.js';
+import { sprite, bubbleTex, THREE, tree, bush, lantern, lilyPad, bunting, makeChef, mat, mesh, box, cyl, ball, at, waterTex, grassTex, roofTex, brickTex, woodTex, stoneTex } from './view3d.js';
 
-const { LEVELS } = window.SHARED;
-// Posició de cada nivell a l'illa (x, z)
-const NODES = [[-6.3, 1.4], [-2.1, -1.3], [2.1, 1.4], [6.3, -1.2]];
+const { LEVELS, HAZARDS } = window.SHARED;
+// Posició de cada nivell a l'illa (x, z): Món 1 a davant (d'esquerra a dreta) i Món 2 al fons (de dreta a esquerra)
+const NODES = [[-7.6, 2.3], [-2.6, 2.7], [2.6, 2.3], [7.6, 2.6], [7.9, -2.4], [2.7, -2.8], [-2.6, -2.4], [-7.8, -2.8]];
 
 let seed = 5;
 const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
@@ -61,6 +61,15 @@ function festival(locked) {
   return g;
 }
 const BUILDERS = [cantina, pizzeria, sushiBar, festival];
+// Volcà decoratiu al fons de l'illa (Món 2)
+function volcano(x, z) {
+  const g = new THREE.Group();
+  const cone = mesh(new THREE.CylinderGeometry(0.7, 2.6, 2.6, 18, 1), mat('#57534e', { roughness: 1 })); g.add(at(cone, 0, 1.3, 0));
+  const lava = mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.06, 18), mat('#f97316', { emissive: '#ea580c', emissiveIntensity: 1.6 }), false); g.add(at(lava, 0, 2.6, 0));
+  for (let i = 0; i < 5; i++) { const r = mesh(new THREE.BoxGeometry(0.18, 1.2, 0.05), mat('#ea580c', { emissive: '#c2410c', emissiveIntensity: 1.2 }), false); r.rotation.y = i * 1.25; r.rotation.z = 0.35; g.add(at(r, Math.sin(i * 1.25) * 1.1, 1.7, Math.cos(i * 1.25) * 1.1)); }
+  const smoke = [0, 1, 2, 3].map((i) => { const b = ball(0.35 + i * 0.08, mat('#78716c', { transparent: true, opacity: 0.75 })); g.add(b); return b; });
+  return { g: at(g, x, -0.1, z), smoke };
+}
 
 function boat(x, z) {
   const g = new THREE.Group();
@@ -103,10 +112,10 @@ export function createMapView(canvas, overlay, onSelect) {
   const water = mesh(new THREE.PlaneGeometry(90, 90), new THREE.MeshStandardMaterial({ map: wt, roughness: 0.25, metalness: 0.1 }), false);
   water.rotation.x = -Math.PI / 2; water.position.y = -0.3; scene.add(water);
   const sand = mesh(new THREE.CylinderGeometry(1, 1.08, 0.4, 48), mat('#e9d29a'), false);
-  sand.scale.set(10.2, 1, 4.6); sand.position.y = -0.2; scene.add(sand);
-  const gt = grassTex().clone(); gt.needsUpdate = true; gt.repeat.set(6, 3);
+  sand.scale.set(11.8, 1, 6.3); sand.position.y = -0.2; scene.add(sand);
+  const gt = grassTex().clone(); gt.needsUpdate = true; gt.repeat.set(8, 4);
   const grass = mesh(new THREE.CylinderGeometry(1, 1, 0.2, 48), new THREE.MeshStandardMaterial({ map: gt, roughness: 0.95 }), false);
-  grass.scale.set(9.6, 1, 4.1); grass.position.y = -0.02; grass.receiveShadow = true; scene.add(grass);
+  grass.scale.set(11.2, 1, 5.8); grass.position.y = -0.02; grass.receiveShadow = true; scene.add(grass);
 
   // Camí de pedres entre els nivells
   const curve = new THREE.CatmullRomCurve3(NODES.map(([x, z]) => new THREE.Vector3(x, 0.09, z)));
@@ -120,24 +129,27 @@ export function createMapView(canvas, overlay, onSelect) {
 
   // Decorats: arbres, arbustos amb flors, fanals, barques, nenúfars i núvols
   const near = (x, z, r) => NODES.some(([nx, nz]) => Math.hypot(nx - x, nz - z) < r) || [...Array(40)].some((_, i) => { const p = curve.getPointAt(i / 39); return Math.hypot(p.x - x, p.z - z) < 0.7; });
-  for (let i = 0; i < 70 && scene.children.length < 400; i++) {
-    const a = rnd() * Math.PI * 2, r = 0.35 + rnd() * 0.6, x = Math.cos(a) * 9.2 * r, z = Math.sin(a) * 3.8 * r;
+  for (let i = 0; i < 110 && scene.children.length < 500; i++) {
+    const a = rnd() * Math.PI * 2, r = 0.3 + rnd() * 0.65, x = Math.cos(a) * 10.8 * r, z = Math.sin(a) * 5.4 * r;
     if (near(x, z, 1.7)) continue;
     scene.add(rnd() > 0.5 ? tree(x, z, 0.55 + rnd() * 0.35) : bush(x, z, '#4caf50', ['#f472b6', '#fde047', '#c084fc'][i % 3]));
   }
-  for (const [x, z] of [[-4.2, 0.3], [0, 0.4], [4.2, 0.2]]) scene.add(lantern(x, z, 1.1));
-  scene.add(boat(-8.5, 4.6), boat(9.2, -4.3), boat(3, 5.5));
-  for (let i = 0; i < 12; i++) scene.add(lilyPad((rnd() - 0.5) * 24, (rnd() > 0.5 ? 1 : -1) * (5 + rnd() * 3)));
-  const clouds = [cloud(-7, 5, -3), cloud(3, 5.5, -5), cloud(8, 4.8, 2)];
+  for (let i = 0; i < 7; i++) { if (i === 3) continue; const p = curve.getPoint((i + 0.5) / 7); scene.add(lantern(p.x, p.z + (i < 3 ? 0.8 : -0.8), 1.1)); }
+  scene.add(boat(-12.5, 6.6), boat(12.6, -6.2), boat(3, 7.4), boat(-6, -7.2));
+  for (let i = 0; i < 16; i++) scene.add(lilyPad((rnd() - 0.5) * 30, (rnd() > 0.5 ? 1 : -1) * (6.8 + rnd() * 3)));
+  const volc = volcano(0.2, -5.9); scene.add(volc.g);
+  const clouds = [cloud(-9, 5.5, -4), cloud(3, 6, -6), cloud(10, 5.2, 2), cloud(-3, 5.8, 4)];
   clouds.forEach((c) => scene.add(c));
-  scene.add(bunting(4.8, 7.8, 0.2, 1.9));
+  scene.add(bunting(4.6, 8.2, 0.9, 1.9));
 
   // Plataformes i casetes (es refan quan canvia el progrés)
   const nodes = NODES.map(([x, z], i) => {
     const g = new THREE.Group(); g.position.set(x, 0.08, z);
-    const plat = cyl(1.25, 1.35, 0.2, mat('#d6cfc4', { map: st }), 28); plat.castShadow = false; g.add(at(plat, 0, 0.02, 0));
+    const plat = cyl(1.25, 1.35, 0.2, mat(i >= 4 ? '#bfb2cf' : '#d6cfc4', { map: st }), 28); plat.castShadow = false; g.add(at(plat, 0, 0.02, 0));
     const ring = mesh(new THREE.TorusGeometry(1.32, 0.07, 8, 40), mat('#facc15', { emissive: '#f59e0b', emissiveIntensity: 0.8 }), false);
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.13; ring.visible = false; g.add(ring);
+    // Insígnia de la complicació (Món 2)
+    if (LEVELS[i].hazards) LEVELS[i].hazards.forEach((h, k, all) => g.add(at(sprite(bubbleTex(HAZARDS[h].icon), 0.55), 1.05 + (k - (all.length - 1) / 2) * 0.5 * 0, 0.2 + k * 0.62, 0.9)));
     scene.add(g);
     return { g, ring, house: null, locked: null };
   });
@@ -160,12 +172,12 @@ export function createMapView(canvas, overlay, onSelect) {
     fit();
   }
   // Allunya la càmera fins que hi càpiga tota l'illa (amb les etiquetes)
-  const target = new THREE.Vector3(0, 0, 0.5), camDir = new THREE.Vector3(0, Math.sin(0.9), Math.cos(0.9));
+  const target = new THREE.Vector3(0, 0, 0.5), camDir = new THREE.Vector3(0, Math.sin(1.12), Math.cos(1.12));
   let camDist = 16;
   function fit() {
     const pts = [];
-    for (const x of [-9.4, 9.4]) for (const z of [-3.6, 4.2]) pts.push(new THREE.Vector3(x, 0, z));
-    NODES.forEach(([x, z]) => pts.push(new THREE.Vector3(x, 2.9, z)));
+    for (const x of [-10.9, 10.9]) for (const z of [-5.2, 5.6]) pts.push(new THREE.Vector3(x, 0, z));
+    NODES.forEach(([x, z]) => pts.push(new THREE.Vector3(x, 2.4, z)));
     for (let i = 0; i < 8; i++) {
       camera.position.copy(target).addScaledVector(camDir, camDist); camera.lookAt(target); camera.updateMatrixWorld();
       let mx = 0, minY = 1, maxY = -1;
@@ -175,20 +187,54 @@ export function createMapView(canvas, overlay, onSelect) {
     }
   }
 
+  // ---------- moure's pel mapa: arrossegar, roda/pinça i botons de zoom ----------
+  const pan = new THREE.Vector3(), panGoal = new THREE.Vector3();
+  let zoom = 0.7, wantZoom = 0.7, lastSel = -1;
+  const clampPan = () => {
+    panGoal.x = Math.max(-9.5 - target.x, Math.min(9.5 - target.x, panGoal.x));
+    panGoal.z = Math.max(-5.2 - target.z, Math.min(5.6 - target.z, panGoal.z));
+  };
+  const setZoom = (z) => { wantZoom = Math.max(0.38, Math.min(1, z)); };
+  const rotated = matchMedia('(orientation: portrait) and (pointer: coarse)');
+  const pts = new Map();
+  let pinch = null;
+  canvas.style.touchAction = 'none';
+  canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture?.(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: wantZoom }; } });
+  canvas.addEventListener('pointermove', (e) => {
+    const p = pts.get(e.pointerId); if (!p) return;
+    let dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+    if (pts.size === 2 && pinch) { const [a, b] = [...pts.values()]; setZoom(pinch.z * pinch.d / Math.max(20, Math.hypot(a.x - b.x, a.y - b.y))); return; }
+    if (rotated.matches) [dx, dy] = [dy, -dx];         // la pantalla està girada amb CSS
+    const k = (camDist * zoom * 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / vh;
+    panGoal.x -= dx * k; panGoal.z -= (dy * k) / Math.sin(1.12); clampPan();
+    hint.classList.add('gone');
+  });
+  const up = (e) => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; };
+  canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+  canvas.addEventListener('wheel', (e) => { e.preventDefault(); setZoom(wantZoom * Math.exp(e.deltaY * 0.0012)); hint.classList.add('gone'); }, { passive: false });
+  const zoomBox = document.createElement('div'); zoomBox.className = 'map-zoom';
+  [['＋', 'Apropa', () => setZoom(wantZoom * 0.75)], ['－', 'Allunya', () => setZoom(wantZoom / 0.75)], ['⤢', 'Veure tot el mapa', () => { setZoom(1); panGoal.set(0, 0, 0); }]].forEach(([t, title, fn]) => {
+    const b = document.createElement('button'); b.textContent = t; b.title = title; b.setAttribute('aria-label', title); b.onclick = fn; zoomBox.appendChild(b);
+  });
+  const hint = document.createElement('div'); hint.className = 'map-hint'; hint.textContent = '✋ Arrossega per moure\'t pel mapa · pinça o roda per fer zoom';
+  overlay.append(zoomBox, hint);
+  const focusNode = (i) => { const [x, z] = NODES[i]; panGoal.set(x - target.x, 0, z - target.z + 0.6); clampPan(); };
+
   let state = null;
   function update(s) {
+    if (s.selected !== lastSel) { lastSel = s.selected; if (wantZoom < 0.95) focusNode(s.selected); }
     state = s;
     s.progress && LEVELS.forEach((l, i) => {
       const locked = i > s.progress.unlocked;
       const n = nodes[i];
       if (n.locked !== locked) {
         if (n.house) n.g.remove(n.house);
-        n.house = BUILDERS[i](locked); n.house.position.y = 0.12; n.g.add(n.house); n.locked = locked;
+        n.house = BUILDERS[i % 4](locked); n.house.position.y = 0.12; n.g.add(n.house); n.locked = locked;
       }
       n.ring.visible = i === s.selected;
       const best = s.progress.best[i] || 0, stars = l.stars.filter((x) => best >= x).length;
       labels[i].className = `map-node${locked ? ' locked' : ''}${i === s.selected ? ' sel' : ''}`;
-      labels[i].innerHTML = `<span class="mn-num">${i + 1}</span><b>${l.icon} ${l.name}</b>` +
+      labels[i].innerHTML = `<span class="mn-num">${i + 1}</span><b>${l.icon}${(l.hazards || []).map((h) => HAZARDS[h].icon).join('')} <span class="mn-name">${l.name}</span></b>` +
         (locked ? `<span class="mn-stars">🔒 bloquejat</span>` : `<span class="mn-stars">${[0, 1, 2].map((k) => (k < stars ? '⭐' : '☆')).join('')}</span>`);
     });
     if (s.chef) {
@@ -205,25 +251,29 @@ export function createMapView(canvas, overlay, onSelect) {
   function render(now) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     wt.offset.set(now / 40000, now / 60000);
-    clouds.forEach((c, i) => { c.position.x += dt * 0.25; if (c.position.x > 13) c.position.x = -13; c.position.y += Math.sin(now / 1500 + i) * 0.002; });
+    volc.smoke.forEach((b, i) => { const k = ((now / 3200) + i / 4) % 1; b.position.set(Math.sin(k * 3 + i) * 0.3, 2.7 + k * 2.4, 0); b.scale.setScalar(0.6 + k * 1.4); b.material.opacity = 0.7 * (1 - k); });
+    clouds.forEach((c, i) => { c.position.x += dt * 0.25; if (c.position.x > 16) c.position.x = -16; c.position.y += Math.sin(now / 1500 + i) * 0.002; });
     nodes.forEach((n, i) => { if (n.ring.visible) n.ring.scale.setScalar(1 + Math.sin(now / 250) * 0.03); });
     // Càmera: vista inclinada de l'illa amb un balanceig suau
-    camera.position.copy(target).addScaledVector(camDir, camDist); camera.position.x += Math.sin(now / 6000) * 0.4;
-    camera.lookAt(target);
+    pan.lerp(panGoal, Math.min(1, dt * 8)); zoom += (wantZoom - zoom) * Math.min(1, dt * 8);
+    const look = v.copy(target).add(pan);
+    camera.position.copy(look).addScaledVector(camDir, camDist * zoom); camera.position.x += Math.sin(now / 6000) * 0.4 * zoom;
+    camera.lookAt(look);
     // Xef caminant
     if (chef) {
       const moving = chefT < 1;
-      chefT = Math.min(1, chefT + dt / 1.1);
-      const t = currentT(), p = curve.getPointAt(Math.max(0, Math.min(1, t)));
-      const ahead = curve.getPointAt(Math.max(0, Math.min(1, t + (chefTo >= chefFrom ? 0.01 : -0.01))));
+      chefT = Math.min(1, chefT + dt / (0.6 + Math.abs(chefTo - chefFrom) * 2.2));
+      const t = currentT(), p = curve.getPoint(Math.max(0, Math.min(1, t)));
+      const ahead = curve.getPoint(Math.max(0, Math.min(1, t + (chefTo >= chefFrom ? 0.01 : -0.01))));
       chef.root.position.set(p.x, 0.12 + (moving ? Math.abs(Math.sin(now / 80)) * 0.12 : Math.abs(Math.sin(now / 300)) * 0.04), p.z + (moving ? 0 : 1.0));
+      if (chef.eyes) chef.eyes.scale.y = now % 3700 < 120 ? 0.12 : 1;
       if (moving) chef.body.rotation.y = Math.atan2(ahead.x - p.x, ahead.z - p.z);
       else chef.body.rotation.y *= 0.9;
     }
     renderer.render(scene, camera);
     // Col·loca les etiquetes HTML sobre les casetes (en coordenades del canvas, que no es veuen afectades per la rotació CSS)
     NODES.forEach(([x, z], i) => {
-      v.set(x, 2.2, z).project(camera);
+      v.set(x, 1.75, z).project(camera);
       labels[i].style.left = `${((v.x + 1) / 2) * vw}px`;
       labels[i].style.top = `${((1 - v.y) / 2) * vh}px`;
     });

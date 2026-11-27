@@ -5,7 +5,7 @@ import * as THREE from '/vendor/three/three.module.js';
 const H = 0.9;           // alçada dels taulells
 const { LEVELS, CHEFS, LOOK, cleanLook, chefColor, CRATES, INGREDIENTS, STATION_PREP, targetTile, plateRecipe, keyIcon } = window.SHARED;
 // Entorn de cada nivell: on és la cuina
-const ENVS = ['garden', 'plaza', 'water', 'festival'];
+const ENVS = ['garden', 'plaza', 'water', 'festival', 'garden', 'plaza', 'water', 'festival'];
 
 // ---------- utilitats ----------
 let seed = 7;
@@ -106,6 +106,18 @@ function sprite(tex, size, bottom = true) {
   s.scale.set(size, size * (tex.image.height / tex.image.width), 1);
   if (bottom) s.center.set(0.5, 0);
   return s;
+}
+let beltT = null;
+function beltTex() {
+  if (beltT) return beltT;
+  const c = document.createElement('canvas'); c.width = 128; c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = '#27272a'; g.fillRect(0, 0, 128, 64);
+  g.strokeStyle = '#facc15'; g.lineWidth = 7; g.lineCap = 'round';
+  for (const x of [20, 84]) { g.beginPath(); g.moveTo(x, 14); g.lineTo(x + 22, 32); g.lineTo(x, 50); g.stroke(); }
+  beltT = new THREE.CanvasTexture(c); beltT.colorSpace = THREE.SRGBColorSpace;
+  beltT.wrapS = beltT.wrapT = THREE.RepeatWrapping; beltT.repeat.set(1, 1);
+  return beltT;
 }
 const ingEmoji = (name) => (name === 'nori' ? noriTex() : emojiTex(INGREDIENTS[name].emoji));
 
@@ -241,6 +253,34 @@ function dish3D(items) {
   });
   return g;
 }
+// Ratolí: cos gris, orelles roses, cua i bigotis
+function makeMouse() {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const grey = '#9ca3af';
+  const b = ball(0.16, grey); b.scale.set(0.9, 0.75, 1.35); body.add(at(b, 0, 0.13, 0));
+  body.add(at(ball(0.1, grey), 0, 0.17, 0.2));
+  for (const sx of [-1, 1]) {
+    const e = ball(0.06, '#f9a8d4'); e.scale.z = 0.35; body.add(at(e, sx * 0.07, 0.27, 0.16));
+    body.add(at(ball(0.018, '#111827'), sx * 0.04, 0.2, 0.29));
+  }
+  body.add(at(ball(0.022, '#f472b6'), 0, 0.17, 0.31));
+  const tail = mesh(geo('mtail', () => new THREE.TorusGeometry(0.16, 0.012, 6, 16, Math.PI)), mat('#f9a8d4'));
+  tail.rotation.y = Math.PI / 2; body.add(at(tail, 0, 0.13, -0.36));
+  const carry = new THREE.Group(); body.add(at(carry, 0, 0.3, -0.02));
+  g.scale.setScalar(1.25);
+  return { g, body, carry, sig: '' };
+}
+// Flames de foc (s'escalen segons la força del foc)
+function makeFire() {
+  const g = new THREE.Group();
+  const add = (r, h, color, x, z) => {
+    const m = new THREE.Mesh(geo(`fl${r},${h}`, () => new THREE.ConeGeometry(r, h, 10)), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
+    m.position.set(x, h / 2, z); g.add(m); return m;
+  };
+  const parts = [add(0.26, 0.7, '#f97316', 0, 0), add(0.17, 0.5, '#fb923c', 0.18, 0.1), add(0.16, 0.45, '#ef4444', -0.17, -0.08), add(0.12, 0.42, '#fde047', 0, 0.05)];
+  return { g, parts };
+}
+
 function makeItem(it) {
   const g = new THREE.Group();
   if (it.kind === 'plate') {
@@ -541,12 +581,16 @@ export function createView(canvas) {
   sun.shadow.mapSize.set(LITE ? 1024 : 2048, LITE ? 1024 : 2048);
   sun.shadow.bias = -0.0012; sun.shadow.normalBias = 0.02;
   scene.add(sun, sun.target);
+  const bgDay = new THREE.Color(), bgNight = new THREE.Color('#0b1020');
 
   let level = -1, world = null, mapW = 1, mapH = 1, water = null;
   let stoveRings = [], ovenWindows = [];
   const items = new Map();       // clau "x,y" → { obj, sig }
   const bars = new Map();
   const chefs = new Map();       // id → xef 3D
+  const mice = new Map(), fires = new Map();
+  let darkK = 0;
+  const fireLight = new THREE.PointLight('#ff8a3d', 0, 6, 1.5); fireLight.visible = false;
   const frame = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 1.05), new THREE.MeshBasicMaterial({ map: frameTex(), transparent: true, depthWrite: false }));
   frame.rotation.x = -Math.PI / 2; frame.visible = false; frame.renderOrder = 5; scene.add(frame);
 
@@ -682,6 +726,12 @@ export function createView(canvas) {
     mapW = map[0].length; mapH = map.length;
     world = new THREE.Group();
     stoveRings = []; ovenWindows = [];
+    // Complicacions: neteja i prepara els llums (es creen ara per no aturar el joc més tard)
+    for (const m of mice.values()) scene.remove(m.g); mice.clear();
+    for (const f of fires.values()) scene.remove(f.g); fires.clear();
+    darkK = 0; hemi.intensity = 1.5; sun.intensity = 2.6;
+    const hzs = LEVELS[li].hazards || [];
+    fireLight.visible = hzs.includes('fire'); fireLight.intensity = 0;
     environment(world, ENVS[li] || 'garden');
     const stone = stoneTex(), wood = woodTex();
     // Rajoles de pedra (amb junts foscos entre elles)
@@ -708,6 +758,14 @@ export function createView(canvas) {
         const win = new THREE.Mesh(geo('ovenwin', () => new THREE.CircleGeometry(0.28, 24, 0, Math.PI)), new THREE.MeshStandardMaterial({ color: '#1c1917', emissive: '#f97316', emissiveIntensity: 0 }));
         world.add(at(win, cx, H * 0.25, cz + 0.495)); ovenWindows.push({ win, key: `${x},${y}` });
         world.add(at(cyl(0.08, 0.09, 0.4, '#57534e', 12), cx + 0.3, H + 0.2, cz - 0.3));
+        continue;
+      }
+      if ('<>^v'.includes(ch)) {      // cinta transportadora
+        world.add(at(box(0.96, H - 0.1, 0.96, '#475569', { metalness: 0.5, roughness: 0.4 }), cx, (H - 0.1) / 2, cz));
+        const belt = mesh(geo('belt', () => new THREE.BoxGeometry(1.0, 0.06, 0.8)), mat('#1f2937', { map: beltTex(), roughness: 0.7 }));
+        belt.rotation.y = { '>': 0, '<': Math.PI, '^': Math.PI / 2, 'v': -Math.PI / 2 }[ch];
+        world.add(at(belt, cx, H - 0.06, cz));
+        for (const s of [-1, 1]) { const rail = box(1.0, 0.1, 0.06, '#94a3b8', { metalness: 0.7, roughness: 0.3 }); rail.rotation.y = belt.rotation.y; world.add(at(rail, cx + (ch === '^' || ch === 'v' ? s * 0.43 : 0), H - 0.02, cz + (ch === '>' || ch === '<' ? s * 0.43 : 0))); }
         continue;
       }
       // Taulell: moble de fusta amb sobre de color
@@ -747,6 +805,7 @@ export function createView(canvas) {
     Object.assign(sun.shadow.camera, { left: -sz, right: sz, top: sz, bottom: -sz, near: 1, far: 40 });
     sun.shadow.camera.updateProjectionMatrix();
     scene.background.set(ENVS[li] === 'water' ? '#174e70' : ENVS[li] === 'plaza' ? '#8a7558' : '#3f7d35');
+    bgDay.copy(scene.background); scene.add(fireLight);
     fit();
   }
 
@@ -796,6 +855,39 @@ export function createView(canvas) {
     }
     const dt = Math.min(0.05, (now - (render.last || now)) / 1000); render.last = now;
     stepParts(dt);
+    beltTex().offset.x = -(now / 1000) * 0.9;
+    // Apagades: els llums baixen (i parpellegen abans)
+    const hz = state.hz;
+    darkK += ((hz?.dark ? 1 : 0) - darkK) * Math.min(1, dt * 3);
+    const lightK = Math.min(1, darkK + (hz?.warn && Math.random() < 0.3 ? 0.7 : 0));
+    hemi.intensity = 1.5 * (1 - 0.94 * lightK); sun.intensity = 2.6 * (1 - 0.97 * lightK);
+    scene.background.copy(bgDay).lerp(bgNight, lightK);
+    // Foc
+    const fireNow = new Map(hz?.fire || []);
+    for (const [k, f] of fires) if (!fireNow.has(k)) { scene.remove(f.g); fires.delete(k); }
+    let fl = null;
+    for (const [k, hp] of fireNow) {
+      let f = fires.get(k);
+      if (!f) { const [x, y] = k.split(',').map(Number); f = makeFire(); f.g.position.set(x + 0.5, H, y + 0.5); scene.add(f.g); fires.set(k, f); }
+      f.parts.forEach((m, i) => { const s = (0.45 + hp * 0.75) * (0.85 + Math.sin(now / (70 + i * 23) + i) * 0.15); m.scale.set(s, s * (1 + Math.sin(now / 90 + i * 2) * 0.12), s); });
+      fl = f;
+    }
+    if (fireLight.visible) { fireLight.intensity = fl ? 4 + Math.random() * 1.5 : 0; if (fl) fireLight.position.set(fl.g.position.x, H + 0.8, fl.g.position.z); }
+    // Ratolins
+    const miceNow = new Map((hz?.mice || []).map((m) => [m.id, m]));
+    for (const [id, m] of mice) if (!miceNow.has(id)) { scene.remove(m.g); mice.delete(id); }
+    for (const [id, s] of miceNow) {
+      let m = mice.get(id);
+      if (!m) { m = makeMouse(); m.g.position.set(s.x, 0, s.y); scene.add(m.g); mice.set(id, m); }
+      const tx = Math.floor(s.x), ty = Math.floor(s.y), onTop = map[ty]?.[tx] && map[ty][tx] !== '.';
+      const px = m.g.position.x, pz = m.g.position.z;
+      m.g.position.x += (s.x - px) * Math.min(1, dt * 14); m.g.position.z += (s.y - pz) * Math.min(1, dt * 14);
+      m.g.position.y += ((onTop ? H : 0) - m.g.position.y) * Math.min(1, dt * 12);
+      if (Math.hypot(s.x - px, s.y - pz) > 0.01) m.body.rotation.y = Math.atan2(s.x - px, s.y - pz);
+      m.body.position.y = Math.abs(Math.sin(now / 55)) * 0.04;
+      const sig = s.carry ? itemSig(s.carry) : '';
+      if (sig !== m.sig) { m.carry.clear(); if (s.carry) { const o = makeItem(s.carry); o.scale.setScalar(0.55); m.carry.add(o); } m.sig = sig; }
+    }
     if (now - lastEmit > 90) {
       lastEmit = now;
       for (const [key, it] of objects) {
@@ -803,6 +895,11 @@ export function createView(canvas) {
         const [x, y] = key.split(',').map(Number), ch = map[y][x];
         if (it.state === 'burnt') emit(x + 0.5 + (Math.random() - 0.5) * 0.2, H + 0.2, y + 0.5, { color: '#3f3f46', size: 0.25, vy: 0.7, vx: (Math.random() - 0.5) * 0.2, life: 1.6, alpha: 0.7, grow: 2 });
         else if ((ch === 'S' || ch === 'O') && Math.random() < 0.6) emit(x + 0.5 + (Math.random() - 0.5) * 0.25, H + (ch === 'O' ? 0.1 : 0.2), y + 0.5 + (ch === 'O' ? 0.45 : 0), { color: '#ffffff', size: 0.16, vy: 0.55, vx: (Math.random() - 0.5) * 0.15, life: 1.3, alpha: 0.55, grow: 1.6 });
+      }
+      for (const k of fires.keys()) {
+        const [x, y] = k.split(',').map(Number);
+        emit(x + 0.5 + (Math.random() - 0.5) * 0.4, H + 0.3, y + 0.5 + (Math.random() - 0.5) * 0.4, { color: Math.random() < 0.5 ? '#fb923c' : '#fde047', size: 0.08, vy: 1.4 + Math.random(), vx: (Math.random() - 0.5) * 0.4, life: 0.7, alpha: 1 });
+        emit(x + 0.5, H + 0.8, y + 0.5, { color: '#3f3f46', size: 0.3, vy: 0.8, vx: (Math.random() - 0.5) * 0.2, life: 1.8, alpha: 0.5, grow: 2 });
       }
       for (const p of state.players) if (p.chopping) {
         const pos = p.id === me && local ? local : p;
@@ -885,6 +982,7 @@ export function createView(canvas) {
       const jt = c.jumpT ? (now - c.jumpT) / 450 : 1;
       c.root.position.set(pos.x, (walking ? Math.abs(Math.sin(now / 75)) * 0.06 : 0) + (jt < 1 ? Math.sin(Math.PI * jt) * 0.35 : 0), pos.y);
       animateChef(c, now, walking);
+      if (darkK > 0.02 || c.lamp) { if (!c.lamp) { c.lamp = new THREE.PointLight('#ffd58a', 0, 4.5, 1.4); c.root.add(at(c.lamp, 0, 1.5, 0.2)); } c.lamp.intensity = darkK * 7; }
       if (c.emo) {
         const k = (now - c.emoT) / 2200;
         if (k >= 1) { c.root.remove(c.emo); c.emo.material.dispose(); c.emo = null; }
