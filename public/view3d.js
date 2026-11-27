@@ -583,3 +583,6 @@ export function createView(canvas) {
 
   return { render, resize, build };
 }
+
+// Peces reutilitzades pel mapa de nivells 3D
+export { THREE, tree, bush, lantern, lilyPad, bunting, makeChef, mat, mesh, geo, box, cyl, ball, at, sprite, emojiTex, bubbleTex, grassTex, waterTex, roofTex, brickTex, woodTex, stoneTex };

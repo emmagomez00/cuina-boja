@@ -16,9 +16,27 @@ function ensure() {
   sfxGain = ac.createGain(); sfxGain.gain.value = 0.7; sfxGain.connect(master);
   return ac;
 }
-// Els navegadors només deixen sonar l'àudio després d'un toc o una tecla
-export function unlock() { if (ensure() && ac.state === 'suspended') ac.resume(); }
-['pointerdown', 'keydown', 'touchstart'].forEach((e) => addEventListener(e, unlock, { passive: true }));
+// Els navegadors només deixen sonar l'àudio després d'un gest de l'usuari.
+// Al mòbil, el gest compta quan s'aixeca el dit (touchend / click), no quan es prem.
+let silentEl = null;
+export function unlock() {
+  // iPhone: que el so del joc soni com a "reproducció" (si no, l'interruptor de silenci el talla)
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
+  if (!ensure()) return;
+  if (ac.state !== 'running') ac.resume().catch(() => {});
+  // Truc per a iOS antics: reproduir un àudio HTML silenciós activa la sessió d'àudio
+  if (!silentEl) {
+    silentEl = new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=');
+    silentEl.setAttribute('playsinline', ''); silentEl.loop = true; silentEl.volume = 0.01;
+  }
+  silentEl.play?.().catch(() => {});
+  // Un so buit de 1 ms per "despertar" el context dins del gest
+  const b = ac.createBuffer(1, 1, 22050), s = ac.createBufferSource(); s.buffer = b; s.connect(ac.destination); s.start(0);
+}
+['touchend', 'click', 'pointerup', 'keydown'].forEach((e) => addEventListener(e, unlock, { passive: true, capture: true }));
+// Si l'usuari canvia d'app i torna, tornem a activar el so
+document.addEventListener('visibilitychange', () => { if (!document.hidden && ac && ac.state !== 'running') ac.resume().catch(() => {}); });
+export const audioState = () => (ac ? ac.state : 'none');
 
 export const isMuted = () => muted;
 export function toggleMute() {
@@ -98,12 +116,16 @@ export function music(next) {
   clearInterval(timer); timer = null;
   if (!mode || !ensure()) return;
   nextTime = ac.currentTime + 0.08; step = 0;
-  timer = setInterval(schedule, 60);
+  timer = setInterval(() => {
+    if (ac.state !== 'running') { nextTime = ac.currentTime + 0.08; return; }   // encara bloquejat: espera
+    schedule();
+  }, 60);
 }
 
 // ---------- efectes ----------
 export function sfx(name) {
-  if (!ensure() || ac.state !== 'running') return;
+  if (!ensure()) return;
+  if (ac.state !== 'running') { ac.resume().catch(() => {}); return; }
   const t = ac.currentTime + 0.01, o = { out: sfxGain };
   switch (name) {
     case 'served':   // comanda entregada: arpegi + moneda

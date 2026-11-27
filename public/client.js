@@ -1,6 +1,7 @@
 // Cuina Boja — client (mòdul ES: carrega la vista 3D)
 import { createView } from './view3d.js';
-import { music, sfx, toggleMute, isMuted } from './audio.js';
+import { createMapView } from './mapview3d.js';
+import { music, sfx, toggleMute, isMuted, unlock, audioState } from './audio.js';
 const { LEVELS, CHEFS, CRATES, INGREDIENTS, STATION_PREP, MAX_PLAYERS, moveChef, targetTile, plateRecipe, recipe, keyIcon } = SHARED;
 const socket = io();
 const $ = (id) => document.getElementById(id);
@@ -45,6 +46,7 @@ function join(code) {
   const name = $('name').value.trim();
   if (!name) { $('home-error').textContent = 'Escriu el teu nom primer.'; return $('name').focus(); }
   localStorage.setItem('cuina-name', name);
+  unlock();
   goLandscape();
   socket.emit('join', { name, code, progress: loadProgress() }, (res) => {
     if (res.error) return ($('home-error').textContent = res.error);
@@ -71,46 +73,19 @@ CHEFS.forEach((c, i) => {
   $('chefs').appendChild(b);
 });
 
-const NODES = [[140, 300], [390, 140], [630, 290], [870, 135]];
-const svgNS = 'http://www.w3.org/2000/svg';
+// Mapa de nivells en 3D (illa amb una caseta per a cada cuina)
+const mapView = createMapView($('map3d'), $('map-nodes'), (i) => {
+  if (i > room.progress.unlocked) {
+    const prev = LEVELS[i - 1];
+    return toast(`🔒 Aconseguiu ${prev.goal} punts a «${prev.name}» per desbloquejar-lo`, 'warn');
+  }
+  selectedLevel = i; renderWorld();
+});
 function renderWorld() {
   const pr = room.progress, isHost = room.hostId === me;
   if (selectedLevel === null || selectedLevel > pr.unlocked) selectedLevel = Math.min(pr.unlocked, room.level ?? 0);
-  const road = NODES.map((p, i) => (i ? `S ${p[0] - 120} ${p[1] + (i % 2 ? 90 : -90)} ${p[0]} ${p[1]}` : `M ${p[0]} ${p[1]}`)).join(' ');
-  let html = `
-    <defs>
-      <radialGradient id="sea" cx="50%" cy="50%" r="70%"><stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#0369a1"/></radialGradient>
-    </defs>
-    <rect width="1000" height="420" fill="url(#sea)"/>
-    <path d="M60 230 C 40 90 220 40 360 60 C 520 20 620 90 760 50 C 930 20 990 160 960 250 C 940 360 800 400 640 380 C 480 410 330 370 200 390 C 80 400 70 320 60 230 Z" fill="#86efac" stroke="#fde68a" stroke-width="14"/>
-    ${[[230, 110, '🌳'], [520, 90, '🌲'], [760, 230, '🌳'], [300, 330, '🌼'], [480, 250, '🏠'], [920, 300, '🌴'], [110, 170, '🌲'], [700, 360, '🌳']]
-      .map(([x, y, e]) => `<text x="${x}" y="${y}" font-size="34" text-anchor="middle">${e}</text>`).join('')}
-    <path d="${road}" fill="none" stroke="#a16207" stroke-width="22" stroke-linecap="round"/>
-    <path d="${road}" fill="none" stroke="#fde68a" stroke-width="5" stroke-dasharray="14 12" stroke-linecap="round"/>`;
-  LEVELS.forEach((l, i) => {
-    const [x, y] = NODES[i], locked = i > pr.unlocked, best = pr.best[i] || 0;
-    const stars = l.stars.filter((s) => best >= s).length;
-    html += `<g class="node ${locked ? 'locked' : ''} ${i === selectedLevel ? 'current' : ''}" data-i="${i}">
-      <g class="ring">
-        <circle cx="${x}" cy="${y}" r="50" fill="${locked ? '#64748b' : i === selectedLevel ? '#f59e0b' : '#ef4444'}" stroke="#fff" stroke-width="7"/>
-        <text x="${x}" y="${y + 15}" font-size="44" text-anchor="middle" ${locked ? 'opacity=".35"' : ''}>${l.icon}</text>
-        ${locked ? `<text x="${x + 30}" y="${y - 22}" font-size="30" text-anchor="middle">🔒</text>` : ''}
-        <circle cx="${x - 38}" cy="${y - 36}" r="16" fill="#1e293b" stroke="#fff" stroke-width="3"/>
-        <text x="${x - 38}" y="${y - 30}" font-size="17" font-weight="900" fill="#fff" text-anchor="middle" font-family="system-ui">${i + 1}</text>
-      </g>
-      <text x="${x}" y="${y + 78}" font-size="22" font-weight="900" fill="#fff" stroke="#1e293b" stroke-width="5" paint-order="stroke" text-anchor="middle" font-family="system-ui">${l.name}</text>
-      <text x="${x}" y="${y + 104}" font-size="20" text-anchor="middle">${[0, 1, 2].map((k) => (k < stars ? '⭐' : '☆')).join('')}</text>
-    </g>`;
-  });
-  $('world').innerHTML = html;
-  $('world').querySelectorAll('.node').forEach((n) => (n.onclick = () => {
-    const i = Number(n.dataset.i);
-    if (i > room.progress.unlocked) {
-      const prev = LEVELS[i - 1];
-      return toast(`🔒 Aconseguiu ${prev.goal} punts a «${prev.name}» per desbloquejar-lo`, 'warn');
-    }
-    selectedLevel = i; renderWorld();
-  }));
+  const mine = room.players.find((p) => p.id === me);
+  mapView.update({ progress: pr, selected: selectedLevel, chef: mine && { chef: mine.chef, name: mine.name } });
 
   const l = LEVELS[selectedLevel], best = pr.best[selectedLevel] || 0;
   const recs = [...new Set(l.recipes)].map((id) => { const r = recipe(id); return `<span>${r.icon} ${r.name}</span>`; }).join('');
@@ -303,11 +278,13 @@ function resize() {
   // Mida "real" de la pantalla de joc (si està girada, amplada i alçada s'intercanvien)
   const w = rotatedQuery.matches ? innerHeight : innerWidth, h = rotatedQuery.matches ? innerWidth : innerHeight;
   document.body.classList.toggle('compact', h < 520 && w > h);
+  if (room?.state === 'map') mapView.resize($('map3d').clientWidth, $('map3d').clientHeight);
   if (!room || room.state !== 'playing') return;
   // clientWidth/Height no canvien amb la rotació CSS, així que valen també quan la pantalla està girada
   view.resize(canvas.clientWidth, canvas.clientHeight);
 }
 addEventListener('resize', () => setTimeout(resize, 100));
+resize();
 rotatedQuery.addEventListener?.('change', () => setTimeout(resize, 150));
 
 // Compte enrere 3, 2, 1 abans de començar
@@ -327,7 +304,7 @@ function itemHow(key) {
   const prep = def.prep ? PREP_ICON[def.prep] : '';
   return `<span class="ing" title="${def.name}">${def.emoji === '🟩' ? '🟩' : def.emoji}${prep ? `<sub>${prep}</sub>` : ''}</span>`;
 }
-$('btn-ready').onclick = () => { goLandscape(); socket.emit('ready'); };
+$('btn-ready').onclick = () => { unlock(); goLandscape(); socket.emit('ready'); };
 $('btn-start').onclick = () => socket.emit('start');
 $('btn-intro-map').onclick = () => socket.emit('map');
 function renderIntro() {
@@ -398,8 +375,9 @@ function loop(now) {
     for (const r of remotes.values()) { const f = Math.min(1, dt * 15); r.x += (r.tx - r.x) * f; r.y += (r.ty - r.y) * f; }
     view.render(game, { me, room, local, remotes, now });
   }
+  if (room?.state === 'map') mapView.render(now);
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
 // Per a proves automàtiques des de la consola
-window.__cuina = { get local() { return local; }, get game() { return game; }, get room() { return room; } };
+window.__cuina = { get local() { return local; }, get game() { return game; }, get room() { return room; }, audioState };

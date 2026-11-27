@@ -61,6 +61,8 @@ Música i efectes generats amb Web Audio (sense fitxers): música alegre durant 
 - A la partida, les comandes van en una columna a l'esquerra, i el joystick i els botons queden a sota i a la dreta, sense tapar la cuina.
 
 ## Gràfics 3D
+- **Mapa de nivells 3D:** una illa envoltada d'aigua amb un camí de pedres i una caseta per a cada cuina (cantina, pizzeria, pagoda de sushi i carpa del festival). El vostre xef camina pel camí fins al nivell triat. Els nivells bloquejats es veuen grisos amb 🔒.
+- **Pantalla inicial i totes les pantalles en horitzontal** al mòbil.
 - **Three.js** (servit des de `node_modules`), amb ombres i llums: cada cuina té un entorn propi (jardí, plaça, aigua, festival), un edifici al fons, fanals i decorats.
 - Cada xef porta un anell del seu color; sobre els plats surten bombolles amb el que porten; barres de progrés en tallar, cuinar i enfornar.
 - El disseny és propi, inspirat en el gènere de jocs de cuina cooperatius.

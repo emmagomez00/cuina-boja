@@ -11,11 +11,15 @@
 </head>
 <body>
   <!-- Inici -->
-  <section id="home" class="screen active">
-    <div class="card">
-      <div class="big-emoji">👩‍🍳🔥🍔</div>
-      <h1 class="logo">Cuina <span>Boja</span></h1>
-      <p class="tagline">Cuineu en equip (fins a 4 xefs), serviu les comandes i desbloquegeu noves cuines!</p>
+  <section id="home" class="screen landscape active">
+    <div class="card home-card">
+      <div class="brand">
+        <div class="big-emoji">👩‍🍳🔥🍔</div>
+        <h1 class="logo">Cuina <span>Boja</span></h1>
+        <p class="tagline">Cuineu en equip (fins a 4 xefs), serviu les comandes i desbloquegeu noves cuines!</p>
+        <p class="feat">🍔 🍕 🍣 🎪 · 4 cuines en 3D</p>
+      </div>
+      <div class="form">
       <label>El teu nom <input id="name" maxlength="14" placeholder="p. ex. Laia"></label>
       <button id="create" class="btn primary">Obrir una cuina nova</button>
       <div class="divider"><span>o entra en una cuina</span></div>
@@ -24,6 +28,7 @@
         <button id="join" class="btn">Entrar</button>
       </div>
       <p id="home-error" class="error"></p>
+      </div>
     </div>
   </section>
 
@@ -48,7 +53,7 @@
       </div>
     </div>
     <div class="world">
-      <svg id="world" viewBox="0 0 1000 420" preserveAspectRatio="xMidYMid meet"></svg>
+      <div class="map-stage"><canvas id="map3d"></canvas><div id="map-nodes" class="map-nodes"></div></div>
       <div id="level-info" class="level-info"></div>
     </div>
   </section>
