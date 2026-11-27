@@ -95,6 +95,13 @@ input:focus { border-color: var(--a2); }
 /* Pantalles apaïsades i baixes (mòbil en horitzontal): la fitxa del nivell va en una columna al costat del mapa */
 .compact .level-info { position: static; width: 250px; flex: none; margin: 8px 8px 8px 0; overflow-y: auto; align-self: center; max-height: calc(100% - 16px); padding: 10px 12px; }
 .compact .level-info h3 { font-size: 17px; }
+/* En horitzontal (pantalla baixa): la fitxa es una columna i el botó de jugar sempre es veu a baix */
+.compact .level-info { display: flex; flex-direction: column; gap: 4px; overflow: hidden; align-self: stretch; }
+.compact .level-info .desc { display: none; }
+.compact .level-info .recs { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin-bottom: 2px; align-content: flex-start; }
+.compact .level-info .recs span { font-size: 11px; padding: 2px 5px; }
+.compact .level-info .meta { flex: none; margin-bottom: 4px; }
+.compact .level-info .btn, .compact .level-info .wait { flex: none; }
 .compact .level-info .desc, .compact .level-info .meta { font-size: 12px; }
 .compact .map-top { padding: 6px 12px; gap: 12px; }
 .compact #qr { width: 52px; height: 52px; }
@@ -218,3 +225,21 @@ input:focus { border-color: var(--a2); }
   .results .stars { font-size: 34px; }
   .results h2 { font-size: 22px; }
 }
+/* Instruccions en un mòbil apaïsat: receptes més compactes */
+.compact .irecipes { gap: 4px; }
+.compact .irecipes li { padding: 3px 8px; }
+.compact .irecipes li > div { display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; }
+.compact .irecipes b { font-size: 12px; } .compact .irecipes small { font-size: 11px; }
+.compact .irecipes .how { font-size: 15px; }
+.compact .intro-head .intro-goal { font-size: 12px; padding: 4px 10px; }
+/* Partida en un mòbil apaïsat: comandes més petites perquè en càpiguen dues sobre el joystick */
+.has-touch.compact .side { padding-bottom: 132px; gap: 4px; }
+.has-touch.compact .stick { width: 118px; height: 118px; }
+.has-touch.compact .knob { width: 52px; height: 52px; left: calc(50% - 26px); top: calc(50% - 26px); }
+.has-touch.compact .order { padding: 3px 6px 4px; }
+.has-touch.compact .order .oh { font-size: 11px; }
+.has-touch.compact .order .oh span { font-size: 17px; }
+.has-touch.compact .order .ings { margin: 1px 0 3px; }
+.has-touch.compact .order .ings span { width: 20px; height: 20px; font-size: 12px; }
+.has-touch.compact .score { font-size: 17px; } .has-touch.compact .score .coin { width: 24px; height: 24px; font-size: 14px; }
+.has-touch.compact .timer { font-size: 16px; }
