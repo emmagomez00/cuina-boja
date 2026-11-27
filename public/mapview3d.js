@@ -79,8 +79,10 @@ function cloud(x, y, z) {
 }
 
 export function createMapView(canvas, overlay, onSelect) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+  const LITE = matchMedia('(pointer: coarse)').matches;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !LITE || devicePixelRatio < 2 });
+  renderer.setPixelRatio(Math.min(LITE ? 1.5 : 2, devicePixelRatio || 1));
+  canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
@@ -91,7 +93,7 @@ export function createMapView(canvas, overlay, onSelect) {
   const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
   scene.add(new THREE.HemisphereLight('#fff4e0', '#2b6b8a', 1.6));
   const sun = new THREE.DirectionalLight('#fff1d6', 2.4);
-  sun.position.set(-4, 14, 8); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+  sun.position.set(-4, 14, 8); sun.castShadow = true; sun.shadow.mapSize.set(LITE ? 1024 : 2048, LITE ? 1024 : 2048);
   Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 8, bottom: -8, near: 1, far: 40 });
   sun.shadow.bias = -0.001;
   scene.add(sun);

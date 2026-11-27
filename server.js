@@ -146,7 +146,7 @@ function grab(room, p, sid) {
     room.score += pts; room.delivered++;
     room.orders = room.orders.filter((o2) => o2 !== order);
     p.holding = null;
-    io.to(room.code).emit('served', { recipe: r.id, pts, by: p.name });
+    io.to(room.code).emit('served', { recipe: r.id, pts, by: p.name, x: tx, y: ty });
     if (room.orders.length === 0) { addOrder(room); room.nextOrder = 12; }
     return;
   }
@@ -300,6 +300,7 @@ io.on('connection', (socket) => {
     if (Math.abs(fx) + Math.abs(fy) === 1) { p.fx = fx; p.fy = fy; }
   }
   socket.on('pos', applyPos);
+  socket.on('clientError', (m) => console.warn('[client error]', socket.id, String(m).slice(0, 300)));
   socket.on('grab', (m) => {
     if (room?.state !== 'playing' || room.countdown > 0) return;
     applyPos(m);

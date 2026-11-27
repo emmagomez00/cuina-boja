@@ -170,7 +170,7 @@ input:focus { border-color: var(--a2); }
 .has-touch .side { padding-bottom: 160px; }
 /* amb controls tàctils, la cuina deixa una franja lliure a la dreta per als botons */
 .has-touch .stage { justify-content: flex-start; padding-left: 4px; padding-right: 116px; }
-.has-touch .mute { right: auto; left: calc(176px + 8px); }
+.has-touch .mute { right: max(8px, env(safe-area-inset-right)); left: auto; }
 .has-touch .toasts, .has-touch .keys-help { left: calc(50% + 30px); }
 
 /* ===== Instruccions ===== */

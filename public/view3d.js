@@ -124,48 +124,152 @@ const cyl = (rt, rb, h, color, seg = 24, opts) => mesh(geo(`c${rt},${rb},${h},${
 const ball = (r, color, opts) => mesh(geo(`s${r}`, () => new THREE.SphereGeometry(r, 18, 12)), typeof color === 'string' ? mat(color, opts) : color);
 const at = (o, x, y, z) => { o.position.set(x, y, z); return o; };
 
-// ---------- menjar ----------
+// ---------- menjar en 3D ----------
+// Ingredients crus modelats amb formes simples (més llegibles i bonics que els emojis)
+const flat = (m, sy) => { m.scale.y = sy; return m; };
+const dome = () => geo('dome', () => new THREE.SphereGeometry(0.21, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2));
+const capGeo = () => geo('cap', () => new THREE.SphereGeometry(0.12, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2));
+function raw3D(name) {
+  const g = new THREE.Group();
+  switch (name) {
+    case 'tomato': {
+      g.add(at(flat(ball(0.17, '#e11d2a', { roughness: 0.35 }), 0.85), 0, 0.15, 0));
+      for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2, l = box(0.12, 0.015, 0.035, '#15803d'); l.rotation.y = -a; g.add(at(l, Math.cos(a) * 0.04, 0.29, Math.sin(a) * 0.04)); }
+      g.add(at(cyl(0.015, 0.015, 0.05, '#166534', 6), 0, 0.31, 0));
+      break;
+    }
+    case 'lettuce':
+      for (const [dx, dz, r, c] of [[0, 0, 0.17, '#4ade80'], [0.09, 0.05, 0.13, '#22c55e'], [-0.09, 0.04, 0.13, '#16a34a'], [0, -0.08, 0.12, '#86efac']])
+        g.add(at(flat(ball(r, c), 0.75), dx, 0.13, dz));
+      break;
+    case 'bread':
+      g.add(at(cyl(0.21, 0.2, 0.07, '#e0a458', 20), 0, 0.04, 0));
+      g.add(at(flat(mesh(dome(), mat('#d08a3a', { roughness: 0.5 })), 0.75), 0, 0.075, 0));
+      for (let i = 0; i < 6; i++) g.add(at(ball(0.014, '#fef3c7'), Math.cos(i * 1.1) * 0.1, 0.22, Math.sin(i * 1.1) * 0.08));
+      break;
+    case 'meat':
+      g.add(at(cyl(0.21, 0.21, 0.08, '#f2758a', 20, { roughness: 0.6 }), 0, 0.04, 0));
+      g.add(at(cyl(0.12, 0.12, 0.082, '#f8a5b3', 14), 0.05, 0.041, 0.02));
+      break;
+    case 'dough': g.add(at(flat(ball(0.22, '#fde7c4'), 0.5), 0, 0.08, 0)); break;
+    case 'cheese': {
+      const w = mesh(geo('wedge', () => new THREE.CylinderGeometry(0.24, 0.24, 0.16, 3, 1)), mat('#facc15', { roughness: 0.5 }));
+      g.add(at(w, 0, 0.08, 0));
+      for (const [dx, dz] of [[0.04, 0.03], [-0.06, -0.02]]) g.add(at(cyl(0.025, 0.025, 0.162, '#eab308', 8), dx, 0.08, dz));
+      break;
+    }
+    case 'rice':
+      g.add(at(flat(ball(0.2, '#f5efe0'), 0.8), 0, 0.16, 0));
+      g.add(at(cyl(0.06, 0.1, 0.06, '#d6c7a1', 10), 0, 0.32, 0));
+      g.add(at(cyl(0.07, 0.07, 0.02, '#a16207', 10), 0, 0.29, 0));
+      break;
+    case 'fish': {
+      const b = ball(0.17, '#7dd3fc', { roughness: 0.35 }); b.scale.set(1.5, 0.55, 0.7); g.add(at(b, 0, 0.1, 0));
+      const tail = mesh(geo('tail', () => new THREE.ConeGeometry(0.1, 0.16, 4)), mat('#38bdf8')); tail.rotation.z = Math.PI / 2; g.add(at(tail, 0.3, 0.1, 0));
+      g.add(at(ball(0.025, '#0f172a'), -0.17, 0.13, 0.08));
+      break;
+    }
+    case 'nori': for (let k = 0; k < 3; k++) g.add(at(box(0.36, 0.012, 0.3, k % 2 ? '#14532d' : '#166534'), 0, 0.01 + k * 0.014, 0)); break;
+    case 'cucumber': { const c = cyl(0.07, 0.07, 0.42, '#3f6212', 14); c.rotation.z = Math.PI / 2; g.add(at(c, 0, 0.07, 0)); break; }
+    case 'mushroom':
+      for (const [dx, dz, s2] of [[0, 0, 1], [0.13, 0.06, 0.75]]) {
+        g.add(at(cyl(0.04 * s2, 0.05 * s2, 0.12 * s2, '#f5f5f4', 10), dx, 0.06 * s2, dz));
+        const c = mesh(capGeo(), mat('#a16207')); c.scale.set(s2, 0.8 * s2, s2); g.add(at(c, dx, 0.11 * s2, dz));
+      }
+      break;
+  }
+  return g;
+}
+// Ingredients tallats (en taula i en plat)
+function chopped3D(name, s = 1) {
+  const g = new THREE.Group(), def = INGREDIENTS[name];
+  if (name === 'lettuce') { for (let i = 0; i < 6; i++) { const l = box(0.14 * s, 0.02, 0.09 * s, i % 2 ? '#4ade80' : '#22c55e'); l.rotation.y = i; g.add(at(l, Math.cos(i * 1.3) * 0.1 * s, 0.015 + i * 0.006, Math.sin(i * 1.3) * 0.08 * s)); } return g; }
+  if (name === 'cheese') { for (let i = 0; i < 5; i++) g.add(at(box(0.05 * s, 0.02, 0.16 * s, '#facc15'), (i - 2) * 0.06 * s, 0.02, (i % 2) * 0.03)); return g; }
+  if (name === 'fish') { for (let i = 0; i < 3; i++) { g.add(at(box(0.09 * s, 0.05, 0.2 * s, '#fb7185', { roughness: 0.4 }), (i - 1) * 0.1 * s, 0.03, 0)); g.add(at(box(0.012, 0.052, 0.2 * s, '#ffe4e6'), (i - 1) * 0.1 * s + 0.02, 0.031, 0)); } return g; }
+  if (name === 'mushroom') { for (let i = 0; i < 4; i++) { const m = mesh(capGeo(), mat('#d6b38a')); m.scale.set(0.5 * s, 0.3, 0.5 * s); g.add(at(m, Math.cos(i * 1.6) * 0.1 * s, 0.01, Math.sin(i * 1.6) * 0.08 * s)); } return g; }
+  [[-0.12, -0.06], [0.12, -0.05], [0, 0.11]].forEach(([dx, dz]) => {
+    g.add(at(cyl(0.1 * s, 0.1 * s, 0.05, def.color[0], 16), dx * s, 0.025, dz * s));
+    g.add(at(cyl(0.055 * s, 0.055 * s, 0.052, def.color[1], 12), dx * s, 0.027, dz * s));
+  });
+  return g;
+}
+// El plat es munta segons el que porta: hamburguesa apilada, pizza, maki, nigiri…
+function dish3D(items) {
+  const g = new THREE.Group(), has = (k) => items.includes(k);
+  if (has('dough_cooked')) {
+    g.add(at(cyl(0.29, 0.29, 0.05, '#d97706', 28), 0, 0.025, 0));
+    g.add(at(cyl(0.25, 0.25, 0.052, '#fcd34d', 28), 0, 0.027, 0));
+    if (has('tomato_chopped')) g.add(at(cyl(0.235, 0.235, 0.056, '#dc2626', 28), 0, 0.03, 0));
+    if (has('cheese_chopped')) for (let i = 0; i < 7; i++) { const r = i % 2 ? 0.15 : 0.07; g.add(at(cyl(0.06, 0.06, 0.06, '#fef08a', 10), Math.cos(i * 0.9) * r, 0.035, Math.sin(i * 0.9) * r)); }
+    if (has('mushroom_chopped')) for (let i = 0; i < 5; i++) { const m = mesh(capGeo(), mat('#a8826a')); m.scale.set(0.35, 0.25, 0.35); g.add(at(m, Math.cos(i * 1.3 + 0.4) * 0.15, 0.06, Math.sin(i * 1.3 + 0.4) * 0.15)); }
+    return g;
+  }
+  if (has('bread')) {
+    let y = 0;
+    const layer = (m, h) => { g.add(at(m, 0, y + h / 2, 0)); y += h; };
+    layer(cyl(0.2, 0.19, 0.06, '#e0a458', 20), 0.06);
+    if (has('lettuce_chopped')) layer(cyl(0.23, 0.23, 0.025, '#4ade80', 14), 0.025);
+    if (has('meat_cooked')) layer(cyl(0.21, 0.21, 0.07, '#6b2a12', 20), 0.07);
+    if (has('cheese_chopped')) { const c = box(0.34, 0.02, 0.34, '#facc15'); c.rotation.y = 0.4; layer(c, 0.02); }
+    if (has('tomato_chopped')) layer(cyl(0.17, 0.17, 0.03, '#dc2626', 16), 0.03);
+    const top = mesh(dome(), mat('#d08a3a', { roughness: 0.5 })); top.scale.y = 0.65; g.add(at(top, 0, y, 0));
+    for (let i = 0; i < 6; i++) g.add(at(ball(0.013, '#fef3c7'), Math.cos(i * 1.1) * 0.1, y + 0.11, Math.sin(i * 1.1) * 0.08));
+    return g;
+  }
+  if (has('nori') && has('rice_cooked')) {
+    for (let i = 0; i < 3; i++) {
+      const x = (i - 1) * 0.14;
+      g.add(at(cyl(0.065, 0.065, 0.09, '#14532d', 16), x, 0.045, 0));
+      g.add(at(cyl(0.052, 0.052, 0.092, '#f8fafc', 16), x, 0.046, 0));
+      if (has('cucumber_chopped')) g.add(at(cyl(0.02, 0.02, 0.094, '#65a30d', 8), x, 0.047, 0));
+    }
+    return g;
+  }
+  if (has('rice_cooked')) {
+    for (const x of [-0.1, 0.1]) {
+      g.add(at(box(0.15, 0.07, 0.22, '#f8fafc'), x, 0.035, 0));
+      if (has('fish_chopped')) { g.add(at(box(0.17, 0.035, 0.25, '#fb7185', { roughness: 0.35 }), x, 0.085, 0)); g.add(at(box(0.012, 0.037, 0.25, '#ffe4e6'), x + 0.03, 0.086, 0)); }
+    }
+    return g;
+  }
+  items.forEach((k, i) => {
+    const [n, st] = k.split('_'), n2 = items.length;
+    const part = st === 'chopped' ? chopped3D(n, 0.7) : raw3D(n);
+    if (st !== 'chopped') part.scale.setScalar(0.7);
+    const a = (i / Math.max(1, n2)) * Math.PI * 2;
+    g.add(at(part, n2 > 1 ? Math.cos(a) * 0.1 : 0, 0, n2 > 1 ? Math.sin(a) * 0.08 : 0));
+  });
+  return g;
+}
 function makeItem(it) {
   const g = new THREE.Group();
   if (it.kind === 'plate') {
     g.add(at(cyl(0.34, 0.27, 0.05, '#ffffff', 28, { roughness: 0.3 }), 0, 0.025, 0));
     g.add(at(cyl(0.25, 0.25, 0.012, '#e2e8f0', 28), 0, 0.055, 0));
-    const r = plateRecipe(it.items);
-    if (r) {
-      g.add(at(sprite(emojiTex(r.icon), 0.55), 0, 0.05, 0));
-      const done = sprite(bubbleTex('✨'), 0.3, false); done.userData.float = true; g.add(at(done, 0, 0.75, 0));
-    } else {
-      it.items.forEach((k, i) => {
-        const a = (i / Math.max(1, it.items.length)) * Math.PI * 2, d = it.items.length > 1 ? 0.12 : 0;
-        g.add(at(sprite(emojiTex(keyIcon(k)), 0.28), Math.cos(a) * d, 0.06, Math.sin(a) * d * 0.6));
-      });
+    if (it.items.length) g.add(at(dish3D(it.items), 0, 0.06, 0));
+    if (plateRecipe(it.items)) { const done = sprite(bubbleTex('✨'), 0.3, false); done.userData.float = true; g.add(at(done, 0, 0.8, 0)); }
+    else {
       // Bombolles amb el que porta el plat
       const n = it.items.length;
-      it.items.forEach((k, i) => g.add(at(sprite(bubbleTex(keyIcon(k)), 0.26, false), (i - (n - 1) / 2) * 0.27, 0.62, 0)));
+      it.items.forEach((k, i) => g.add(at(sprite(bubbleTex(keyIcon(k)), 0.26, false), (i - (n - 1) / 2) * 0.27, 0.68, 0)));
     }
     return g;
   }
-  const def = INGREDIENTS[it.name];
   if (it.state === 'burnt') {
     const m = ball(0.22, '#1c1917'); m.scale.y = 0.45; g.add(at(m, 0, 0.08, 0));
-    const smoke = sprite(emojiTex('💨'), 0.36); smoke.userData.smoke = true; g.add(at(smoke, 0.08, 0.2, 0));
   } else if (it.state === 'chopped') {
-    [[-0.12, -0.06], [0.12, -0.05], [0, 0.11]].forEach(([dx, dz]) => {
-      g.add(at(cyl(0.11, 0.11, 0.06, def.color[0], 16), dx, 0.03, dz));
-      g.add(at(cyl(0.06, 0.06, 0.065, def.color[1], 12), dx, 0.035, dz));
-    });
+    g.add(chopped3D(it.name));
   } else if (it.state === 'cooked' && it.name === 'meat') {
-    const m = cyl(0.25, 0.25, 0.09, '#7c2d12', 20); m.scale.z = 0.8; g.add(at(m, 0, 0.045, 0));
-    for (const d of [-0.08, 0, 0.08]) g.add(at(box(0.3, 0.012, 0.025, '#431407'), 0, 0.095, d));
+    g.add(at(cyl(0.22, 0.22, 0.08, '#6b2a12', 20), 0, 0.04, 0));
+    for (const d of [-0.08, 0, 0.08]) g.add(at(box(0.28, 0.012, 0.025, '#3b1406'), 0, 0.085, d));
   } else if (it.state === 'cooked' && it.name === 'dough') {
     g.add(at(cyl(0.31, 0.31, 0.06, '#d97706', 24), 0, 0.03, 0));
     g.add(at(cyl(0.24, 0.24, 0.065, '#fbbf24', 24), 0, 0.035, 0));
-  } else if (it.name === 'dough') {
-    const m = ball(0.22, '#fde7c4'); m.scale.y = 0.5; g.add(at(m, 0, 0.08, 0));
-  } else if (it.state === 'cooked') {
-    g.add(sprite(emojiTex(def.doneEmoji || def.emoji), 0.5));
+  } else if (it.state === 'cooked' && it.name === 'rice') {
+    g.add(at(cyl(0.2, 0.14, 0.12, '#1e3a8a', 20), 0, 0.06, 0));
+    const m = ball(0.18, '#f8fafc'); m.scale.y = 0.5; g.add(at(m, 0, 0.12, 0));
   } else {
-    g.add(sprite(ingEmoji(it.name), 0.5));
+    g.add(raw3D(it.name));
   }
   return g;
 }
@@ -201,7 +305,7 @@ function makeChef(info, isMe) {
   const hand = new THREE.Group(); body.add(at(hand, 0, 0.5, 0.36));  // on porta les coses
   const knife = sprite(emojiTex('🔪'), 0.34); knife.visible = false; root.add(knife);
   root.scale.setScalar(1.15);
-  return { root, body, hand, knife, held: null, sig: '', last: null };
+  return { root, body, hand, knife, armL, armR, held: null, sig: '', last: null };
 }
 
 // ---------- barres de progrés ----------
@@ -260,8 +364,10 @@ function bunting(x1, x2, z, y) {
 }
 
 export function createView(canvas) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+  const LITE = matchMedia('(pointer: coarse)').matches; // mòbil: menys càrrega per a la GPU
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !LITE || devicePixelRatio < 2, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(LITE ? 1.5 : 2, devicePixelRatio || 1));
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); console.warn('WebGL context lost'); });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -275,7 +381,7 @@ export function createView(canvas) {
   scene.add(hemi);
   const sun = new THREE.DirectionalLight('#fff1d6', 2.6);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(LITE ? 1024 : 2048, LITE ? 1024 : 2048);
   sun.shadow.bias = -0.0012; sun.shadow.normalBias = 0.02;
   scene.add(sun, sun.target);
 
@@ -286,6 +392,49 @@ export function createView(canvas) {
   const chefs = new Map();       // id → xef 3D
   const frame = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 1.05), new THREE.MeshBasicMaterial({ map: frameTex(), transparent: true, depthWrite: false }));
   frame.rotation.x = -Math.PI / 2; frame.visible = false; frame.renderOrder = 5; scene.add(frame);
+
+  // ---------- partícules: vapor, fum, trossets, espurnes i punts ----------
+  const softTex = canvasTex('soft', (g2, w) => { const gr = g2.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g2.fillStyle = gr; g2.fillRect(0, 0, w, w); }, 64, 64);
+  const starTex = canvasTex('star', (g2, w) => { g2.fillStyle = '#fff'; g2.translate(w / 2, w / 2); g2.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? w * 0.18 : w * 0.46, a = (i / 10) * Math.PI * 2 - Math.PI / 2; g2.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g2.fill(); }, 64, 64);
+  const parts = [];
+  function emit(x, y, z, o) {
+    if (parts.length > 260) return;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: o.tex || softTex, color: o.color || '#ffffff', transparent: true, depthWrite: false, opacity: o.alpha ?? 0.8 }));
+    sp.position.set(x, y, z); sp.scale.setScalar(o.size || 0.2);
+    sp.userData = { vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0, g: o.g || 0, life: o.life || 1, t: 0, grow: o.grow || 0, a0: o.alpha ?? 0.8, size: o.size || 0.2 };
+    scene.add(sp); parts.push(sp);
+  }
+  function stepParts(dt) {
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const sp = parts[i], u = sp.userData;
+      u.t += dt;
+      if (u.t >= u.life) { scene.remove(sp); sp.material.dispose(); parts.splice(i, 1); continue; }
+      u.vy -= u.g * dt;
+      sp.position.x += u.vx * dt; sp.position.y += u.vy * dt; sp.position.z += u.vz * dt;
+      const k = u.t / u.life;
+      sp.material.opacity = u.a0 * (1 - k);
+      const sc = u.size * (1 + u.grow * k); if (u.text) sp.scale.set(sc, sc * 0.375, 1); else sp.scale.setScalar(sc);
+    }
+  }
+  // Text flotant (+punts) que puja i s'esvaeix
+  function floatText(x, z, text, color) {
+    const tex = canvasTex('ft:' + text + color, (g2, w, h) => {
+      g2.font = 'bold 64px system-ui, sans-serif'; g2.textAlign = 'center'; g2.textBaseline = 'middle';
+      g2.lineWidth = 12; g2.strokeStyle = 'rgba(0,0,0,.55)'; g2.strokeText(text, w / 2, h / 2); g2.fillStyle = color; g2.fillText(text, w / 2, h / 2);
+    }, 256, 96);
+    emit(x, H + 0.9, z, { tex, size: 1.1, vy: 0.9, life: 1.6, alpha: 1, grow: 0.2 });
+    // el sprite del text no ha de ser quadrat
+    const sp = parts[parts.length - 1]; if (sp) { sp.userData.size = 1.1; sp.scale.set(1.1, 0.41, 1); sp.userData.text = true; }
+  }
+  function burst(kind, x, z, text) {
+    if (kind === 'served') {
+      for (let i = 0; i < 26; i++) { const a = Math.random() * Math.PI * 2, v = 1 + Math.random() * 1.6; emit(x, H + 0.4, z, { tex: starTex, color: ['#fde047', '#facc15', '#ffffff', '#4ade80'][i % 4], size: 0.16 + Math.random() * 0.1, vx: Math.cos(a) * v, vz: Math.sin(a) * v * 0.6, vy: 2 + Math.random() * 1.5, g: 6, life: 0.9 + Math.random() * 0.4, alpha: 1 }); }
+      if (text) floatText(x, z, text, '#fde047');
+    } else if (kind === 'fail') {
+      floatText(x, z, text || '−10', '#f87171');
+    }
+  }
+  let lastEmit = 0;
 
   function clearDynamic() {
     for (const v of items.values()) scene.remove(v.obj);
@@ -412,7 +561,7 @@ export function createView(canvas) {
       if (CRATES[ch]) {               // caixa de fusta oberta amb l'ingredient a dins
         world.add(at(box(0.8, 0.26, 0.8, mat('#c08a52', { map: wood })), cx, H + 0.13, cz));
         world.add(at(box(0.66, 0.02, 0.66, '#5b3716'), cx, H + 0.265, cz));
-        for (let k = 0; k < 3; k++) world.add(at(sprite(ingEmoji(CRATES[ch]), 0.36), cx - 0.16 + k * 0.16, H + 0.27, cz + (k === 1 ? -0.12 : 0.06)));
+        for (let k = 0; k < 3; k++) { const r = raw3D(CRATES[ch]); r.scale.setScalar(0.62); r.rotation.y = k * 2.1; world.add(at(r, cx - 0.17 + k * 0.17, H + 0.25, cz + (k === 1 ? -0.12 : 0.08))); }
         world.add(at(sprite(bubbleTex(INGREDIENTS[CRATES[ch]].emoji === '🟩' ? '🟩' : INGREDIENTS[CRATES[ch]].emoji), 0.38, false), cx, H + 0.85, cz));
       } else if (ch === 'K') {        // taula de tallar amb ganivet
         world.add(at(box(0.76, 0.06, 0.58, '#f0d9b5'), cx, H + 0.03, cz));
@@ -488,6 +637,23 @@ export function createView(canvas) {
       obj.position.set(x + 0.5, H + (ch === 'S' ? 0.13 : ch === 'K' ? 0.06 : 0), y + 0.5);
       scene.add(obj); items.set(key, { obj, sig: itemSig(it) });
     }
+    const dt = Math.min(0.05, (now - (render.last || now)) / 1000); render.last = now;
+    stepParts(dt);
+    if (now - lastEmit > 90) {
+      lastEmit = now;
+      for (const [key, it] of objects) {
+        if (it.kind !== 'ing') continue;
+        const [x, y] = key.split(',').map(Number), ch = map[y][x];
+        if (it.state === 'burnt') emit(x + 0.5 + (Math.random() - 0.5) * 0.2, H + 0.2, y + 0.5, { color: '#3f3f46', size: 0.25, vy: 0.7, vx: (Math.random() - 0.5) * 0.2, life: 1.6, alpha: 0.7, grow: 2 });
+        else if ((ch === 'S' || ch === 'O') && Math.random() < 0.6) emit(x + 0.5 + (Math.random() - 0.5) * 0.25, H + (ch === 'O' ? 0.1 : 0.2), y + 0.5 + (ch === 'O' ? 0.45 : 0), { color: '#ffffff', size: 0.16, vy: 0.55, vx: (Math.random() - 0.5) * 0.15, life: 1.3, alpha: 0.55, grow: 1.6 });
+      }
+      for (const p of state.players) if (p.chopping) {
+        const pos = p.id === me && local ? local : p;
+        const [tx, ty] = targetTile(pos.x, pos.y, pos.fx, pos.fy), o = objects.get(`${tx},${ty}`);
+        const col = o && INGREDIENTS[o.name]?.color ? INGREDIENTS[o.name].color[Math.random() < 0.5 ? 0 : 1] : '#ffffff';
+        for (let i = 0; i < 2; i++) emit(tx + 0.5, H + 0.15, ty + 0.5, { color: col, size: 0.07, vx: (Math.random() - 0.5) * 1.4, vz: (Math.random() - 0.5) * 1, vy: 1.4 + Math.random(), g: 7, life: 0.5, alpha: 1 });
+      }
+    }
     const bobY = Math.sin(now / 250) * 0.04;
     const animate = (o) => {
       if (o.userData.smoke) o.position.y = 0.2 + (Math.sin(now / 200) + 1) * 0.06;
@@ -561,6 +727,10 @@ export function createView(canvas) {
       const walking = moved > 0.002;
       c.root.position.set(pos.x, walking ? Math.abs(Math.sin(now / 75)) * 0.06 : 0, pos.y);
       c.body.rotation.z = walking ? Math.sin(now / 75) * 0.06 : 0;
+      const swing = walking ? Math.sin(now / 75) * 0.07 : 0;
+      c.armL.position.z = 0.12 + swing; c.armR.position.z = 0.12 - swing;
+      c.armR.position.y = p.chopping ? 0.45 + Math.abs(Math.sin(now / 70)) * 0.12 : p.holding ? 0.5 : 0.42;
+      c.armL.position.y = p.holding ? 0.5 : 0.42;
       // Gir suau cap a on mira
       const ang = Math.atan2(pos.fx, pos.fy);
       let da = ang - c.body.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da));
@@ -581,7 +751,7 @@ export function createView(canvas) {
     renderer.render(scene, camera);
   }
 
-  return { render, resize, build };
+  return { render, resize, build, burst };
 }
 
 // Peces reutilitzades pel mapa de nivells 3D

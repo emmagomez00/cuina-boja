@@ -168,9 +168,13 @@ socket.on('state', (s) => {
   renderOrders();
 });
 socket.on('toast', ({ text, kind }) => { toast(text, kind); if (kind === 'warn') sfx('warn'); });
-socket.on('sfx', (name) => sfx(name));
-socket.on('served', ({ recipe: id, pts, by }) => {
+socket.on('sfx', (name) => {
+  sfx(name);
+  if (name === 'fail' && room) { const m = LEVELS[room.level].map, y = m.findIndex((r) => r.includes('W')); if (y >= 0) view.burst('fail', m[y].indexOf('W') + 0.5, y + 0.5, '−10'); }
+});
+socket.on('served', ({ recipe: id, pts, by, x, y }) => {
   const r = recipe(id);
+  if (x != null) view.burst('served', x + 0.5, y + 0.5, `+${pts}`);
   toast(`${r.icon} ${by} ha servit ${r.name}! +${pts}`, 'good');
   sfx('served');
 });
@@ -349,7 +353,9 @@ function renderIntro() {
 let lastT = performance.now(), lastSend = 0, lastTick = 0, lastChop = 0;
 $('mute').textContent = isMuted() ? '🔇' : '🔊';
 $('mute').onclick = () => { $('mute').textContent = toggleMute() ? '🔇' : '🔊'; };
+let renderErr = 0;
 function loop(now) {
+  requestAnimationFrame(loop); // primer: un error no atura el bucle
   const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
   if (room?.state === 'playing' && game) {
     renderCountdown();
@@ -373,10 +379,10 @@ function loop(now) {
       if (now - lastSend > 50) { lastSend = now; socket.emit('pos', local); }
     }
     for (const r of remotes.values()) { const f = Math.min(1, dt * 15); r.x += (r.tx - r.x) * f; r.y += (r.ty - r.y) * f; }
-    view.render(game, { me, room, local, remotes, now });
+    try { view.render(game, { me, room, local, remotes, now }); }
+    catch (e) { if (renderErr++ < 3) { console.error(e); toast('Error gràfic: ' + e.message, 'bad'); socket.emit('clientError', e.stack || e.message); } }
   }
-  if (room?.state === 'map') mapView.render(now);
-  requestAnimationFrame(loop);
+  if (room?.state === 'map') try { mapView.render(now); } catch (e) { if (renderErr++ < 3) socket.emit('clientError', e.stack || e.message); }
 }
 requestAnimationFrame(loop);
 // Per a proves automàtiques des de la consola
