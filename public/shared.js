@@ -1,0 +1,168 @@
+// Cuina Boja — dades compartides entre servidor i client
+(function (root) {
+  // ---------- ingredients ----------
+  // prep: com es prepara (chop = tallar a 🔪, cook = fogó 🔥, bake = forn ♨️, null = ja està llest)
+  const INGREDIENTS = {
+    tomato:   { name: 'Tomàquet',  emoji: '🍅', prep: 'chop', color: ['#dc2626', '#fca5a5'] },
+    lettuce:  { name: 'Enciam',    emoji: '🥬', prep: 'chop', color: ['#16a34a', '#bbf7d0'] },
+    bread:    { name: 'Pa',        emoji: '🍞', prep: null },
+    meat:     { name: 'Carn',      emoji: '🥩', prep: 'cook', cook: 5, burn: 13 },
+    dough:    { name: 'Massa',     emoji: '🫓', prep: 'bake', cook: 7, burn: 16 },
+    cheese:   { name: 'Formatge',  emoji: '🧀', prep: 'chop', color: ['#facc15', '#fef9c3'] },
+    rice:     { name: 'Arròs',     emoji: '🌾', prep: 'cook', cook: 6, burn: 15, doneEmoji: '🍚' },
+    fish:     { name: 'Peix',      emoji: '🐟', prep: 'chop', color: ['#fb7185', '#ffe4e6'] },
+    nori:     { name: 'Alga nori', emoji: '🟩', prep: null },
+    cucumber: { name: 'Cogombre',  emoji: '🥒', prep: 'chop', color: ['#4d7c0f', '#d9f99d'] },
+  };
+  const CRATES = { T: 'tomato', L: 'lettuce', B: 'bread', M: 'meat', D: 'dough', Q: 'cheese', R: 'rice', F: 'fish', N: 'nori', U: 'cucumber' };
+  const STATION_PREP = { K: 'chop', S: 'cook', O: 'bake' };
+
+  // ---------- receptes ----------
+  const RECIPES = [
+    { id: 'salad',      name: 'Amanida',              icon: '🥗', items: ['lettuce_chopped', 'tomato_chopped'], pts: 20, time: 60 },
+    { id: 'burger',     name: 'Hamburguesa',          icon: '🍔', items: ['bread', 'meat_cooked'], pts: 30, time: 70 },
+    { id: 'deluxe',     name: 'Hamburguesa completa', icon: '🍔', items: ['bread', 'lettuce_chopped', 'meat_cooked', 'tomato_chopped'], pts: 50, time: 85 },
+    { id: 'patomaquet', name: 'Pa amb tomàquet',      icon: '🥖', items: ['bread', 'tomato_chopped'], pts: 20, time: 55 },
+    { id: 'focaccia',   name: 'Focaccia',             icon: '🫓', items: ['cheese_chopped', 'dough_cooked'], pts: 35, time: 75 },
+    { id: 'margarita',  name: 'Pizza margarita',      icon: '🍕', items: ['cheese_chopped', 'dough_cooked', 'tomato_chopped'], pts: 50, time: 90 },
+    { id: 'sashimi',    name: 'Sashimi',              icon: '🍣', items: ['fish_chopped'], pts: 15, time: 50 },
+    { id: 'nigiri',     name: 'Nigiri',               icon: '🍣', items: ['fish_chopped', 'rice_cooked'], pts: 30, time: 70 },
+    { id: 'maki',       name: 'Maki de cogombre',     icon: '🍙', items: ['cucumber_chopped', 'nori', 'rice_cooked'], pts: 45, time: 85 },
+  ];
+
+  // ---------- nivells ----------
+  // .  terra   C taulell   K taula de tallar   S fogó   O forn   P plats   W finestra   X escombraries
+  // Caixes: T tomàquet  L enciam  B pa  M carn  D massa  Q formatge  R arròs  F peix  N nori  U cogombre
+  const LEVELS = [
+    {
+      name: 'La Cantina', icon: '🍔', desc: 'Hamburgueses i amanides per començar.',
+      theme: { floor: ['#f3e8d6', '#e7d9c4'], counter: '#b7793f' },
+      map: [
+        'CCTCCLCCBCCMC',
+        'C...........K',
+        'C...........K',
+        'P...CCCCC...C',
+        'C...........S',
+        'P...CCCCC...S',
+        'C...........C',
+        'X...........W',
+        'CCCCCCCCCCCCW',
+      ],
+      spawns: [[2.5, 2.5], [10.5, 2.5], [2.5, 6.5], [10.5, 6.5]],
+      recipes: ['salad', 'salad', 'burger', 'burger', 'deluxe'],
+      goal: 80, stars: [80, 160, 240], time: 150,
+    },
+    {
+      name: 'La Pizzeria', icon: '🍕', desc: 'Nou: forn ♨️ i formatge. Pizzes i pa amb tomàquet.',
+      theme: { floor: ['#fef2f2', '#fde2e2'], counter: '#9f5f3a' },
+      map: [
+        'CCDCCQCCTCCBC',
+        'C...........K',
+        'C...........K',
+        'P...CCOCC...C',
+        'C...........C',
+        'P...CCOCC...X',
+        'C...........C',
+        'X...........W',
+        'CCCCCCCCCCCCW',
+      ],
+      spawns: [[2.5, 2.5], [10.5, 2.5], [2.5, 6.5], [10.5, 6.5]],
+      recipes: ['patomaquet', 'patomaquet', 'focaccia', 'focaccia', 'margarita', 'margarita'],
+      goal: 90, stars: [90, 170, 250], time: 150,
+    },
+    {
+      name: 'Sushi Bar', icon: '🍣', desc: 'Nou: arròs, peix, alga i cogombre. Cuina amb illes.',
+      theme: { floor: ['#ecfeff', '#d5f3f7'], counter: '#8b6b4a' },
+      map: [
+        'CCRCCFCCNCCUC',
+        'C...........C',
+        'C.KK....SS..C',
+        'C...........P',
+        'C...CCCCC...P',
+        'C...........C',
+        'C.SS....KK..C',
+        'X...........W',
+        'CCCCCCCCCCCCW',
+      ],
+      spawns: [[4.5, 3.5], [8.5, 3.5], [4.5, 5.5], [8.5, 5.5]],
+      recipes: ['sashimi', 'sashimi', 'nigiri', 'nigiri', 'maki', 'maki'],
+      goal: 80, stars: [80, 150, 220], time: 150,
+    },
+    {
+      name: 'Festival Final', icon: '🎪', desc: 'Cuina partida en dos i receptes de tots els nivells!',
+      theme: { floor: ['#f5f3ff', '#e9e4fb'], counter: '#7c5a3a' },
+      map: [
+        'CTCLCBCMCDCQC',
+        'K.....C.....S',
+        'K.....C.....S',
+        'C.....C.....O',
+        'X.....C.....O',
+        'C.....C.....P',
+        'C.....C.....P',
+        'C.....C.....W',
+        'CCRCFCCCCCCXW',
+      ],
+      spawns: [[3, 2.5], [9, 2.5], [3, 6.5], [9, 6.5]],
+      recipes: ['salad', 'burger', 'burger', 'margarita', 'nigiri', 'nigiri'],
+      goal: 100, stars: [100, 190, 280], time: 180,
+    },
+  ];
+
+  const CHEFS = [
+    { name: 'Ós',      emoji: '🐻', color: '#f97316' },
+    { name: 'Gata',    emoji: '🐱', color: '#ec4899' },
+    { name: 'Granota', emoji: '🐸', color: '#22c55e' },
+    { name: 'Guineu',  emoji: '🦊', color: '#eab308' },
+    { name: 'Panda',   emoji: '🐼', color: '#64748b' },
+    { name: 'Pingüí',  emoji: '🐧', color: '#3b82f6' },
+  ];
+
+  const MAX_PLAYERS = 4;
+  const CHOP_TIME = 2.5;  // s tallant
+  const SPEED = 4.2;      // caselles per segon
+  const RADIUS = 0.33;    // radi del xef
+
+  // Clau d'un ingredient preparat (null si encara no es pot posar al plat)
+  function ingKey(it) {
+    if (!it || it.kind !== 'ing') return null;
+    const def = INGREDIENTS[it.name];
+    if (!def.prep) return it.name;
+    if (def.prep === 'chop' && it.state === 'chopped') return it.name + '_chopped';
+    if ((def.prep === 'cook' || def.prep === 'bake') && it.state === 'cooked') return it.name + '_cooked';
+    return null;
+  }
+  const keyIcon = (k) => {
+    const [name, st] = k.split('_');
+    const d = INGREDIENTS[name];
+    return st === 'cooked' && d.doneEmoji ? d.doneEmoji : d.emoji;
+  };
+
+  // Recepta que forma un plat (o null)
+  function plateRecipe(items) {
+    const k = [...items].sort().join('|');
+    return RECIPES.find((r) => [...r.items].sort().join('|') === k) || null;
+  }
+  const recipe = (id) => RECIPES.find((r) => r.id === id);
+
+  const isFloor = (map, x, y) => y >= 0 && y < map.length && x >= 0 && x < map[0].length && map[y][x] === '.';
+
+  // Mou un xef amb col·lisions contra les caselles que no són terra
+  function moveChef(map, x, y, dx, dy, dt) {
+    const blocked = (px, py) => {
+      for (const [ox, oy] of [[-RADIUS, -RADIUS], [RADIUS, -RADIUS], [-RADIUS, RADIUS], [RADIUS, RADIUS]])
+        if (!isFloor(map, Math.floor(px + ox), Math.floor(py + oy))) return true;
+      return false;
+    };
+    const nx = x + dx * SPEED * dt, ny = y + dy * SPEED * dt;
+    if (!blocked(nx, y)) x = nx;
+    if (!blocked(x, ny)) y = ny;
+    return [x, y];
+  }
+
+  // Casella davant del xef (on interactua)
+  const targetTile = (x, y, fx, fy) => [Math.floor(x + fx * 0.8), Math.floor(y + fy * 0.8)];
+
+  const api = { INGREDIENTS, CRATES, STATION_PREP, RECIPES, LEVELS, CHEFS, MAX_PLAYERS, CHOP_TIME, SPEED, RADIUS,
+                ingKey, keyIcon, plateRecipe, recipe, isFloor, moveChef, targetTile };
+  if (typeof module !== 'undefined') module.exports = api; else root.SHARED = api;
+})(this);

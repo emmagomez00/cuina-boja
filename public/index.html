@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ca">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="screen-orientation" content="landscape">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>Cuina Boja · Cuina cooperativa online</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍳</text></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Inici -->
+  <section id="home" class="screen active">
+    <div class="card">
+      <div class="big-emoji">👩‍🍳🔥🍔</div>
+      <h1 class="logo">Cuina <span>Boja</span></h1>
+      <p class="tagline">Cuineu en equip (fins a 4 xefs), serviu les comandes i desbloquegeu noves cuines!</p>
+      <label>El teu nom <input id="name" maxlength="14" placeholder="p. ex. Laia"></label>
+      <button id="create" class="btn primary">Obrir una cuina nova</button>
+      <div class="divider"><span>o entra en una cuina</span></div>
+      <div class="row">
+        <input id="code" maxlength="4" placeholder="CODI" class="code-input" autocapitalize="characters">
+        <button id="join" class="btn">Entrar</button>
+      </div>
+      <p id="home-error" class="error"></p>
+    </div>
+  </section>
+
+  <!-- Mapa de nivells (sala) -->
+  <section id="map" class="screen landscape">
+    <div class="map-top">
+      <div class="room-info">
+        <img id="qr" alt="QR per entrar">
+        <div>
+          <p class="eyebrow">Codi</p>
+          <h2 id="room-code" class="code">----</h2>
+          <button id="copy-link" class="btn tiny">Copiar enllaç</button>
+        </div>
+      </div>
+      <div class="chef-pick">
+        <p class="eyebrow">El teu xef</p>
+        <div id="chefs" class="chefs"></div>
+      </div>
+      <div class="team">
+        <p class="eyebrow">Equip <span id="team-count"></span></p>
+        <ul id="players" class="chips"></ul>
+      </div>
+    </div>
+    <div class="world">
+      <svg id="world" viewBox="0 0 1000 420" preserveAspectRatio="xMidYMid meet"></svg>
+      <div id="level-info" class="level-info"></div>
+    </div>
+  </section>
+
+  <!-- Joc -->
+  <section id="game" class="screen landscape">
+    <aside class="side">
+      <div class="side-stats">
+        <div class="score">🪙 <b id="score">0</b><small id="goal"></small></div>
+        <div class="timer" id="timer">3:00</div>
+      </div>
+      <div id="orders" class="orders"></div>
+    </aside>
+    <div class="stage"><canvas id="canvas"></canvas></div>
+    <div id="toasts" class="toasts"></div>
+    <div id="keys-help" class="keys-help">WASD / fletxes: moure · <b>ESPAI</b>: agafar / deixar · <b>F</b> (mantenir): tallar</div>
+    <div id="touch" class="touch">
+      <div id="stick" class="stick"><div id="knob" class="knob"></div></div>
+      <div class="tbtns">
+        <button id="b-use" class="tbtn use">🔪<small>TALLAR</small></button>
+        <button id="b-grab" class="tbtn grab">✋<small>AGAFAR</small></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Resultats -->
+  <section id="results" class="screen landscape">
+    <div class="card results">
+      <p id="res-level" class="eyebrow dark"></p>
+      <h2 id="res-title">Servei acabat!</h2>
+      <div id="stars" class="stars"></div>
+      <div class="final-score">🪙 <b id="final-score">0</b> <small id="final-goal"></small></div>
+      <p id="final-detail" class="muted"></p>
+      <p id="unlock" class="unlock"></p>
+      <div id="res-btns" class="res-btns">
+        <button id="btn-next" class="btn primary">Següent nivell ▶</button>
+        <button id="btn-retry" class="btn">Repetir 🔁</button>
+        <button id="btn-map" class="btn">Mapa 🗺️</button>
+      </div>
+      <p id="wait-host2" class="muted">Esperant que l'amfitrió triï…</p>
+    </div>
+  </section>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="shared.js"></script>
+  <script src="client.js"></script>
+</body>
+</html>
