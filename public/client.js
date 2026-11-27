@@ -59,6 +59,7 @@ $('join').onclick = () => join($('code').value);
 ['code', 'name'].forEach((id) => $(id).addEventListener('keydown', (e) => e.key === 'Enter' && join($('code').value)));
 
 // =================== MAPA DE NIVELLS ===================
+$('home-qr').src = `/qr?url=${encodeURIComponent(location.origin + '/' + location.search)}`;
 const shareUrl = () => `${location.origin}/?sala=${room.code}`;
 $('copy-link').onclick = async () => {
   try { await navigator.clipboard.writeText(shareUrl()); $('copy-link').textContent = 'Copiat!'; }
