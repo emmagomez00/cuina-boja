@@ -1,4 +1,6 @@
-// Cuina Boja — client
+// Cuina Boja — client (mòdul ES: carrega la vista 3D)
+import { createView } from './view3d.js';
+import { music, sfx, toggleMute, isMuted } from './audio.js';
 const { LEVELS, CHEFS, CRATES, INGREDIENTS, STATION_PREP, MAX_PLAYERS, moveChef, targetTile, plateRecipe, recipe, keyIcon } = SHARED;
 const socket = io();
 const $ = (id) => document.getElementById(id);
@@ -166,11 +168,14 @@ socket.on('room', (r) => {
   const prev = room?.state;
   room = r;
   saveProgress(r.progress);
+  if (r.state !== 'playing') music(null);
   if (r.state === 'map') { show('map'); renderMap(); }
-  else if (r.state === 'over') { show('results'); renderResults(); }
+  else if (r.state === 'intro') { show('intro'); renderIntro(); }
+  else if (r.state === 'over') { show('results'); renderResults(); music(null); if (prev === 'playing') sfx(r.result?.passed ? 'win' : 'lose'); }
   else if (r.state === 'playing') {
     if (prev !== 'playing') { local = null; game = null; remotes.clear(); lastOrderIds = ''; selectedLevel = r.level; }
     show('game');
+    requestAnimationFrame(resize);
   }
 });
 socket.on('state', (s) => {
@@ -187,10 +192,12 @@ socket.on('state', (s) => {
   }
   renderOrders();
 });
-socket.on('toast', ({ text, kind }) => toast(text, kind));
+socket.on('toast', ({ text, kind }) => { toast(text, kind); if (kind === 'warn') sfx('warn'); });
+socket.on('sfx', (name) => sfx(name));
 socket.on('served', ({ recipe: id, pts, by }) => {
   const r = recipe(id);
   toast(`${r.icon} ${by} ha servit ${r.name}! +${pts}`, 'good');
+  sfx('served');
 });
 socket.on('disconnect', () => {
   if (!me) return;
@@ -222,7 +229,7 @@ function renderOrders() {
     $('orders').innerHTML = game.orders.map((o) => {
       const r = recipe(o.recipe);
       return `<div class="order" data-id="${o.id}"><div class="oh"><span>${r.icon}</span>${r.name}</div>
-        <div class="ings">${r.items.map(keyIcon).join('')}</div><div class="bar"><i></i></div></div>`;
+        <div class="ings">${r.items.map((k) => `<span>${keyIcon(k)}</span>`).join('')}</div><div class="bar"><i></i></div></div>`;
     }).join('');
   }
   for (const o of game.orders) {
@@ -234,10 +241,12 @@ function renderOrders() {
   }
   $('score').textContent = game.score;
   const goal = LEVELS[room.level].goal;
-  $('goal').textContent = game.score >= goal ? `✅ objectiu ${goal} superat!` : `objectiu: ${goal}`;
+  $('goal').textContent = game.score >= goal ? `✅ objectiu superat!` : `objectiu ${goal}`;
   const t = Math.max(0, Math.ceil(game.t));
   $('timer').textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
   $('timer').classList.toggle('low', t <= 30);
+  $('tbar').style.width = `${Math.max(0, Math.min(1, game.t / LEVELS[room.level].time)) * 100}%`;
+  $('tbar').classList.toggle('low', t <= 30);
 }
 
 // =================== CONTROLS ===================
@@ -247,7 +256,7 @@ const USE_KEYS = ['KeyF', 'ControlLeft', 'ControlRight', 'ShiftLeft'];
 let useOn = false;
 const setUse = (on) => { if (on !== useOn) { useOn = on; socket.emit('use', on, local); } };
 // Enviem la posició amb l'acció perquè el servidor faci servir on mirem ara mateix
-const grab = () => local && socket.emit('grab', local);
+const grab = () => { if (local) { socket.emit('grab', local); sfx('grab'); if (isTouch) navigator.vibrate?.(15); } };
 addEventListener('keydown', (e) => {
   if (room?.state !== 'playing') return;
   if (MOVE[e.code]) { keys[e.code] = true; e.preventDefault(); }
@@ -287,179 +296,94 @@ if (isTouch) { $('touch').style.display = 'flex'; $('keys-help').style.display =
   btn($('b-use'), () => setUse(true), () => setUse(false));
 })();
 
-// =================== DIBUIX ===================
-const canvas = $('canvas'), ctx = canvas.getContext('2d');
-let T = 48, DPR = 1;
+// =================== DIBUIX 3D ===================
+const canvas = $('canvas');
+const view = createView(canvas);
 function resize() {
   // Mida "real" de la pantalla de joc (si està girada, amplada i alçada s'intercanvien)
   const w = rotatedQuery.matches ? innerHeight : innerWidth, h = rotatedQuery.matches ? innerWidth : innerHeight;
   document.body.classList.toggle('compact', h < 520 && w > h);
   if (!room || room.state !== 'playing') return;
-  const map = LEVELS[room.level].map, stage = document.querySelector('.stage');
   // clientWidth/Height no canvien amb la rotació CSS, així que valen també quan la pantalla està girada
-  DPR = Math.min(2, devicePixelRatio || 1);
-  T = Math.max(12, Math.floor(Math.min(stage.clientWidth / map[0].length, stage.clientHeight / map.length)));
-  canvas.width = map[0].length * T * DPR; canvas.height = map.length * T * DPR;
-  canvas.style.width = map[0].length * T + 'px'; canvas.style.height = map.length * T + 'px';
+  view.resize(canvas.clientWidth, canvas.clientHeight);
 }
 addEventListener('resize', () => setTimeout(resize, 100));
 rotatedQuery.addEventListener?.('change', () => setTimeout(resize, 150));
 
-function emoji(c, e, x, y, size) { c.font = `${size}px serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(e, x, y + size * 0.05); }
-function rrect(c, x, y, w, h, r, fill) { c.fillStyle = fill; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); }
-
-function drawTiles(c, lvl, T, objects, now = 0) {
-  const map = lvl.map, th = lvl.theme;
-  for (let y = 0; y < map.length; y++) for (let x = 0; x < map[0].length; x++) {
-    const ch = map[y][x], px = x * T, py = y * T;
-    if (ch === '.') { c.fillStyle = th.floor[(x + y) % 2]; c.fillRect(px, py, T, T); continue; }
-    c.fillStyle = '#5b3716'; c.fillRect(px, py, T, T);
-    rrect(c, px + 2, py + 2, T - 4, T - 4, T * 0.12, th.counter);
-    rrect(c, px + 2, py + 2, T - 4, T * 0.18, T * 0.1, 'rgba(255,255,255,.18)');
-    const o = objects?.get(`${x},${y}`);
-    if (CRATES[ch]) {
-      rrect(c, px + T * 0.12, py + T * 0.12, T * 0.76, T * 0.76, T * 0.08, '#8b5a2b');
-      c.strokeStyle = '#5b3716'; c.lineWidth = Math.max(1, T * 0.04);
-      c.strokeRect(px + T * 0.18, py + T * 0.18, T * 0.64, T * 0.64);
-      drawRaw(c, CRATES[ch], px + T / 2, py + T / 2, T * 0.9);
-    } else if (ch === 'K') {
-      rrect(c, px + T * 0.1, py + T * 0.15, T * 0.8, T * 0.7, T * 0.1, '#f5deb3');
-      if (!o) emoji(c, '🔪', px + T * 0.5, py + T * 0.5, T * 0.45);
-    } else if (ch === 'S') {
-      rrect(c, px + T * 0.06, py + T * 0.06, T * 0.88, T * 0.88, T * 0.1, '#374151');
-      const on = o && o.state !== 'burnt';
-      c.strokeStyle = on ? `rgba(249,115,22,${0.6 + 0.4 * Math.sin(now / 120)})` : '#111827';
-      c.lineWidth = T * 0.08; c.beginPath(); c.arc(px + T / 2, py + T / 2, T * 0.3, 0, 7); c.stroke();
-    } else if (ch === 'O') {
-      rrect(c, px + T * 0.06, py + T * 0.06, T * 0.88, T * 0.88, T * 0.14, '#7f1d1d');
-      const on = o && o.state !== 'burnt';
-      rrect(c, px + T * 0.18, py + T * 0.3, T * 0.64, T * 0.5, T * 0.25, on ? `rgba(251,146,60,${0.7 + 0.3 * Math.sin(now / 150)})` : '#1c1917');
-      if (!o) emoji(c, '♨️', px + T / 2, py + T * 0.55, T * 0.4);
-    } else if (ch === 'P') {
-      for (let k = 0; k < 3; k++) { c.fillStyle = k === 2 ? '#fff' : '#e5e7eb'; c.beginPath(); c.arc(px + T / 2, py + T * (0.6 - k * 0.07), T * 0.32, 0, 7); c.fill(); }
-    } else if (ch === 'W') {
-      rrect(c, px + T * 0.06, py + T * 0.06, T * 0.88, T * 0.88, T * 0.1, '#0ea5e9');
-      emoji(c, '🛎️', px + T / 2, py + T / 2, T * 0.5);
-    } else if (ch === 'X') {
-      c.fillStyle = '#4b5563'; c.beginPath(); c.arc(px + T / 2, py + T / 2, T * 0.36, 0, 7); c.fill();
-      emoji(c, '🗑️', px + T / 2, py + T / 2, T * 0.45);
-    }
-  }
+// Compte enrere 3, 2, 1 abans de començar
+function renderCountdown() {
+  const cd = game?.cd || 0, el = $('countdown');
+  if (cd <= 0) { el.style.display = 'none'; return; }
+  el.style.display = 'grid';
+  const n = Math.ceil(cd);
+  const txt = cd > 0.6 ? String(n) : 'A cuinar! 🍳';
+  if (el.textContent !== txt) { sfx(cd > 0.6 ? 'beep' : 'go'); el.textContent = txt; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
 }
 
-// Ingredient cru (també per a les caixes)
-function drawRaw(c, name, x, y, s) {
-  if (name === 'dough') { c.fillStyle = '#fde7c4'; c.beginPath(); c.arc(x, y, s * 0.27, 0, 7); c.fill(); c.strokeStyle = '#e8c48f'; c.lineWidth = 2; c.stroke(); return; }
-  if (name === 'nori') { rrect(c, x - s * 0.26, y - s * 0.2, s * 0.52, s * 0.4, s * 0.05, '#14532d'); rrect(c, x - s * 0.26, y - s * 0.2, s * 0.52, s * 0.08, 2, '#166534'); return; }
-  emoji(c, INGREDIENTS[name].emoji, x, y, s * 0.62);
+// =================== INSTRUCCIONS ===================
+const PREP_ICON = { chop: '🔪', cook: '🔥', bake: '♨️' };
+function itemHow(key) {
+  const [name, st] = key.split('_'), def = INGREDIENTS[name];
+  const prep = def.prep ? PREP_ICON[def.prep] : '';
+  return `<span class="ing" title="${def.name}">${def.emoji === '🟩' ? '🟩' : def.emoji}${prep ? `<sub>${prep}</sub>` : ''}</span>`;
 }
-
-function drawItem(c, it, x, y, s, now) {
-  if (it.kind === 'plate') {
-    c.fillStyle = 'rgba(0,0,0,.15)'; c.beginPath(); c.ellipse(x, y + s * 0.06, s * 0.46, s * 0.4, 0, 0, 7); c.fill();
-    c.fillStyle = '#fff'; c.beginPath(); c.arc(x, y, s * 0.44, 0, 7); c.fill();
-    c.strokeStyle = '#d1d5db'; c.lineWidth = Math.max(1, s * 0.04); c.beginPath(); c.arc(x, y, s * 0.32, 0, 7); c.stroke();
-    const r = plateRecipe(it.items);
-    if (r) emoji(c, r.icon, x, y, s * 0.6);
-    else it.items.forEach((k, i) => {
-      const a = (i / Math.max(1, it.items.length)) * Math.PI * 2 - Math.PI / 2, d = it.items.length > 1 ? s * 0.17 : 0;
-      emoji(c, keyIcon(k), x + Math.cos(a) * d, y + Math.sin(a) * d, s * 0.34);
-    });
-    return;
-  }
-  const def = INGREDIENTS[it.name];
-  if (it.state === 'burnt') {
-    c.fillStyle = '#1c1917'; c.beginPath(); c.ellipse(x, y, s * 0.34, s * 0.27, 0, 0, 7); c.fill();
-    emoji(c, '💨', x + s * 0.15, y - s * 0.35 - Math.sin(now / 200) * s * 0.05, s * 0.35);
-  } else if (it.state === 'chopped') {
-    [[-0.15, -0.1], [0.14, -0.08], [0, 0.14]].forEach(([dx, dy]) => {
-      c.fillStyle = def.color[0]; c.beginPath(); c.arc(x + dx * s, y + dy * s, s * 0.17, 0, 7); c.fill();
-      c.fillStyle = def.color[1]; c.beginPath(); c.arc(x + dx * s, y + dy * s, s * 0.08, 0, 7); c.fill();
-    });
-  } else if (it.state === 'cooked' && it.name === 'meat') {
-    c.fillStyle = '#7c2d12'; c.beginPath(); c.ellipse(x, y, s * 0.36, s * 0.28, 0, 0, 7); c.fill();
-    c.strokeStyle = '#431407'; c.lineWidth = Math.max(1, s * 0.05);
-    for (const d of [-0.12, 0, 0.12]) { c.beginPath(); c.moveTo(x - s * 0.2, y + d * s); c.lineTo(x + s * 0.2, y + d * s - s * 0.06); c.stroke(); }
-  } else if (it.state === 'cooked' && it.name === 'dough') {
-    c.fillStyle = '#d97706'; c.beginPath(); c.arc(x, y, s * 0.36, 0, 7); c.fill();
-    c.fillStyle = '#fbbf24'; c.beginPath(); c.arc(x, y, s * 0.27, 0, 7); c.fill();
-  } else if (it.state === 'cooked') emoji(c, def.doneEmoji || def.emoji, x, y, s * 0.62);
-  else drawRaw(c, it.name, x, y, s);
-}
-
-function bar(c, x, y, w, f, color) {
-  rrect(c, x - w / 2 - 2, y - 2, w + 4, 9, 4, 'rgba(0,0,0,.6)');
-  rrect(c, x - w / 2, y, Math.max(2, w * Math.min(1, f)), 5, 3, color);
-}
-
-function render(now) {
-  const lvl = LEVELS[room.level], map = lvl.map;
-  const objects = new Map(game.objects);
-  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  drawTiles(ctx, lvl, T, objects, now);
-
-  // Objectes damunt dels taulells, amb barres de progrés
-  for (const [key, it] of objects) {
-    const [x, y] = key.split(',').map(Number), cx = (x + 0.5) * T, cy = (y + 0.5) * T;
-    drawItem(ctx, it, cx, cy, T * 0.9, now);
-    if (it.kind !== 'ing') continue;
-    const def = INGREDIENTS[it.name], st = STATION_PREP[map[y][x]];
-    if (st === 'chop' && it.state === 'raw' && it.p > 0) bar(ctx, cx, cy - T * 0.48, T * 0.7, it.p, '#3b82f6');
-    if ((st === 'cook' || st === 'bake') && def.prep === st) {
-      if (it.state === 'raw') bar(ctx, cx, cy - T * 0.48, T * 0.7, it.p / def.cook, '#22c55e');
-      else if (it.state === 'cooked') {
-        const danger = (it.p - def.cook) / (def.burn - def.cook);
-        if (danger > 0.35) {
-          bar(ctx, cx, cy - T * 0.48, T * 0.7, danger, '#ef4444');
-          if (Math.sin(now / 90) > 0) emoji(ctx, '⚠️', cx + T * 0.35, cy - T * 0.35, T * 0.35);
-        } else emoji(ctx, '✅', cx + T * 0.35, cy - T * 0.35, T * 0.3);
-      }
-    }
-  }
-
-  // Casella on interactuaré
-  if (local) {
-    const [tx, ty] = targetTile(local.x, local.y, local.fx, local.fy);
-    if (map[ty]?.[tx] && map[ty][tx] !== '.') {
-      ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 3; ctx.setLineDash([6, 4]);
-      ctx.strokeRect(tx * T + 3, ty * T + 3, T - 6, T - 6); ctx.setLineDash([]);
-    }
-  }
-
-  // Xefs
-  for (const p of game.players) {
-    const info = room.players.find((pp) => pp.id === p.id);
-    if (!info) continue;
-    let pos;
-    if (p.id === me && local) pos = local;
-    else { const r = remotes.get(p.id); pos = r ? { x: r.x, y: r.y, fx: p.fx, fy: p.fy } : p; }
-    drawChef(pos, p, info, now);
-  }
-}
-
-function drawChef(pos, p, info, now) {
-  const ch = CHEFS[info.chef], x = pos.x * T, y = pos.y * T, r = T * 0.36;
-  ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(x, y + r * 0.8, r * 0.9, r * 0.35, 0, 0, 7); ctx.fill();
-  ctx.fillStyle = ch.color; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
-  ctx.strokeStyle = p.id === me ? '#fff' : 'rgba(0,0,0,.3)'; ctx.lineWidth = p.id === me ? 3 : 2; ctx.stroke();
-  emoji(ctx, ch.emoji, x, y + r * 0.05, r * 1.25);
-  ctx.fillStyle = '#fff';
-  ctx.beginPath(); ctx.roundRect(x - r * 0.5, y - r * 1.25, r, r * 0.45, 3); ctx.fill();
-  ctx.beginPath(); ctx.arc(x - r * 0.28, y - r * 1.3, r * 0.3, 0, 7); ctx.arc(x + r * 0.28, y - r * 1.3, r * 0.3, 0, 7); ctx.arc(x, y - r * 1.48, r * 0.32, 0, 7); ctx.fill();
-  ctx.font = `bold ${Math.max(10, T * 0.24)}px system-ui`; ctx.textAlign = 'center';
-  ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.strokeText(info.name, x, y + r * 1.75);
-  ctx.fillStyle = '#fff'; ctx.fillText(info.name, x, y + r * 1.75);
-  if (p.holding) drawItem(ctx, p.holding, x + pos.fx * r * 1.05, y + pos.fy * r * 1.05, T * 0.62, now);
-  if (p.chopping) emoji(ctx, '🔪', x + pos.fx * r * 1.3, y + pos.fy * r * 1.3 - Math.abs(Math.sin(now / 70)) * T * 0.15, T * 0.4);
+$('btn-ready').onclick = () => { goLandscape(); socket.emit('ready'); };
+$('btn-start').onclick = () => socket.emit('start');
+$('btn-intro-map').onclick = () => socket.emit('map');
+function renderIntro() {
+  const l = LEVELS[room.level], map = l.map.join('');
+  const has = (c) => map.includes(c);
+  $('intro-level').textContent = `Nivell ${room.level + 1} · ${l.icon} ${l.name}`;
+  $('intro-goal').innerHTML = `🎯 Objectiu: <b>${l.goal} punts</b> en <b>${Math.floor(l.time / 60)}:${String(l.time % 60).padStart(2, '0')}</b> per desbloquejar la cuina següent`;
+  $('intro-desc').textContent = l.desc;
+  const steps = [
+    ['📋', `Mireu les <b>comandes</b> de l'esquerra. Cada una té un temps: si s'acaba, <b>−10 punts</b>.`],
+    ['📦', 'Agafeu els <b>ingredients</b> de les caixes.'],
+  ];
+  if (has('K')) steps.push(['🔪', 'Deixeu-los a la <b>taula de tallar</b> i mantingueu <b>TALLAR</b> fins que estiguin tallats.']);
+  if (has('S')) steps.push(['🔥', `La carn i l'arròs van al <b>fogó</b>. Traieu-los quan surti ✅ o <b>es cremaran</b>!`]);
+  if (has('O')) steps.push(['♨️', 'La massa va al <b>forn</b>. Vigileu que no es cremi!']);
+  steps.push(['🍽️', 'Agafeu un <b>plat</b> i poseu-hi tots els ingredients de la recepta.']);
+  steps.push(['🛎️', 'Porteu el plat a la <b>finestra de servei</b> (blava). Si sou ràpids, hi ha propina!']);
+  steps.push(['🗑️', 'Si us equivoqueu, llenceu-ho a les <b>escombraries</b>.']);
+  $('intro-steps').innerHTML = steps.map(([i, t]) => `<li><span>${i}</span><p>${t}</p></li>`).join('');
+  $('intro-recipes').innerHTML = [...new Set(l.recipes)].map((id) => {
+    const r = recipe(id);
+    return `<li><span class="rico">${r.icon}</span><div><b>${r.name}</b> <small>${r.pts} punts</small><div class="how">${r.items.map(itemHow).join('<i>+</i>')}</div></div></li>`;
+  }).join('');
+  $('intro-controls').innerHTML = isTouch
+    ? `<li><span>🕹️</span><p><b>Joystick</b> (esquerra): moure's</p></li>
+       <li><span>✋</span><p><b>AGAFAR</b>: agafar, deixar i servir</p></li>
+       <li><span>🔪</span><p><b>TALLAR</b> (mantenir premut): tallar</p></li>`
+    : `<li><span>⌨️</span><p><b>WASD</b> o <b>fletxes</b>: moure's</p></li>
+       <li><span>✋</span><p><b>ESPAI</b> o <b>E</b>: agafar, deixar i servir</p></li>
+       <li><span>🔪</span><p><b>F</b> (mantenir premut): tallar</p></li>`;
+  $('intro-tip').textContent = l.name.includes('Festival') ? '💡 La cuina està partida: passeu-vos el menjar pel taulell del mig!' : '💡 Repartiu-vos la feina: un talla, un altre cuina i un altre serveix!';
+  const ready = new Set(room.ready || []), isHost = room.hostId === me, imReady = ready.has(me);
+  $('intro-players').innerHTML = room.players.map((p) =>
+    `<li style="background:${CHEFS[p.chef].color}">${ready.has(p.id) ? '✅' : '⏳'} ${CHEFS[p.chef].emoji} ${esc(p.name)}</li>`).join('');
+  $('btn-ready').disabled = imReady;
+  $('btn-ready').textContent = imReady ? 'Esperant els altres… ⏳' : 'Entesos, estic llest! ✅';
+  $('btn-start').style.display = isHost && room.players.length > 1 ? 'inline-block' : 'none';
+  $('btn-intro-map').style.display = isHost ? 'inline-block' : 'none';
 }
 
 // =================== BUCLE ===================
-let lastT = performance.now(), lastSend = 0;
+let lastT = performance.now(), lastSend = 0, lastTick = 0, lastChop = 0;
+$('mute').textContent = isMuted() ? '🔇' : '🔊';
+$('mute').onclick = () => { $('mute').textContent = toggleMute() ? '🔇' : '🔊'; };
 function loop(now) {
   const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
   if (room?.state === 'playing' && game) {
-    if (local) {
+    renderCountdown();
+    // Música: tranquil·la durant la partida i intensa als últims 30 segons
+    const live = !(game.cd > 0);
+    music(live ? (game.t <= 30 ? 'intense' : 'calm') : null);
+    const sec = Math.ceil(game.t);
+    if (live && sec <= 10 && sec !== lastTick) { lastTick = sec; sfx('tick'); }
+    const mine = game.players.find((p) => p.id === me);
+    if (mine?.chopping && now - lastChop > 220) { lastChop = now; sfx('chop'); }
+    if (local && !(game.cd > 0)) {
       let dx = 0, dy = 0;
       for (const [k, v] of Object.entries(MOVE)) if (keys[k]) { dx += v[0]; dy += v[1]; }
       dx += stick.x; dy += stick.y;
@@ -472,8 +396,10 @@ function loop(now) {
       if (now - lastSend > 50) { lastSend = now; socket.emit('pos', local); }
     }
     for (const r of remotes.values()) { const f = Math.min(1, dt * 15); r.x += (r.tx - r.x) * f; r.y += (r.ty - r.y) * f; }
-    render(now);
+    view.render(game, { me, room, local, remotes, now });
   }
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
+// Per a proves automàtiques des de la consola
+window.__cuina = { get local() { return local; }, get game() { return game; }, get room() { return room; } };

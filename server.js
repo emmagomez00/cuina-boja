@@ -3,6 +3,7 @@
 const path = require('path');
 const http = require('http');
 const express = require('express');
+const compression = require('compression');
 const QRCode = require('qrcode');
 const { Server } = require('socket.io');
 const S = require('./public/shared.js');
@@ -12,7 +13,10 @@ const TICK = 0.05;          // 20 actualitzacions per segon
 const MAX_ORDERS = 4;
 
 const app = express();
+app.use(compression());
 app.use(express.static(path.join(__dirname, 'public')));
+// Three.js (motor 3D) servit des de node_modules
+app.use('/vendor/three', express.static(path.join(__dirname, 'node_modules', 'three', 'build'), { maxAge: '7d' }));
 app.get('/qr', async (req, res) => {
   try {
     res.type('image/svg+xml').send(await QRCode.toString(String(req.query.url || '').slice(0, 300), { type: 'svg', margin: 1, width: 220 }));
@@ -34,7 +38,7 @@ function newCode() {
 
 const roomView = (room) => ({
   code: room.code, state: room.state, hostId: room.hostId, level: room.level,
-  progress: room.progress, result: room.result,
+  progress: room.progress, result: room.result, ready: room.ready ? [...room.ready] : [],
   players: room.order.map((id) => { const p = room.players.get(id); return { id, name: p.name, chef: p.chef }; }),
 });
 const sendRoom = (room) => io.to(room.code).emit('room', roomView(room));
@@ -48,6 +52,18 @@ function cleanProgress(p) {
 }
 
 // ---------------- partida ----------------
+// Abans de cada partida: pantalla d'instruccions. Comença quan tothom està llest (o l'amfitrió ho força).
+function showIntro(room, level) {
+  room.state = 'intro';
+  room.level = level;
+  room.ready = new Set();
+  room.result = null;
+  sendRoom(room);
+}
+function checkReady(room) {
+  if (room.state === 'intro' && room.order.length && room.order.every((id) => room.ready.has(id))) startGame(room, room.level);
+}
+
 function startGame(room, level) {
   const lvl = S.LEVELS[level];
   room.level = level;
@@ -59,6 +75,7 @@ function startGame(room, level) {
   room.score = 0; room.delivered = 0; room.failed = 0;
   room.timeLeft = lvl.time;
   room.elapsed = 0;
+  room.countdown = 3;      // 3, 2, 1… a cuinar!
   room.result = null;
   room.order.forEach((id, i) => {
     const p = room.players.get(id);
@@ -156,6 +173,7 @@ function grab(room, p, sid) {
 }
 
 function tick(room) {
+  if (room.countdown > 0) { room.countdown -= TICK; return emitState(room); }
   room.elapsed += TICK;
   room.timeLeft -= TICK;
   // Fogons i forns
@@ -165,7 +183,7 @@ function tick(room) {
     const def = S.INGREDIENTS[o.name], need = S.STATION_PREP[room.map[y][x]];
     if (!need || need === 'chop' || def.prep !== need) continue;
     o.p += TICK;
-    if (o.p >= def.burn) { o.state = 'burnt'; toast(room.code, `S'ha cremat: ${def.name}! 🔥`, 'bad'); }
+    if (o.p >= def.burn) { o.state = 'burnt'; toast(room.code, `S'ha cremat: ${def.name}! 🔥`, 'bad'); io.to(room.code).emit('sfx', 'burnt'); }
     else if (o.p >= def.cook) o.state = 'cooked';
   }
   // Tallar
@@ -189,6 +207,7 @@ function tick(room) {
     room.failed += expired.length;
     room.score = Math.max(0, room.score - 10 * expired.length);
     toast(room.code, 'Una comanda ha caducat! −10', 'bad');
+    io.to(room.code).emit('sfx', 'fail');
   }
   room.nextOrder -= TICK;
   if ((room.nextOrder <= 0 && room.orders.length < MAX_ORDERS) || room.orders.length === 0) {
@@ -196,9 +215,12 @@ function tick(room) {
     room.nextOrder = Math.max(9, 16 - room.elapsed / 30);
   }
   if (room.timeLeft <= 0) return endGame(room);
+  emitState(room);
+}
 
+function emitState(room) {
   io.to(room.code).volatile.emit('state', {
-    t: room.timeLeft, score: room.score, orders: room.orders,
+    t: room.timeLeft, cd: Math.max(0, room.countdown), score: room.score, orders: room.orders,
     objects: [...room.objects.entries()],
     players: room.order.map((id) => {
       const p = room.players.get(id);
@@ -250,10 +272,20 @@ io.on('connection', (socket) => {
     if (!room || room.hostId !== socket.id || room.state === 'playing') return;
     i = Number(i);
     if (!(i >= 0 && i <= room.progress.unlocked)) return toast(socket.id, 'Aquest nivell encara està bloquejat 🔒', 'warn');
-    startGame(room, i);
+    showIntro(room, i);
+  });
+  // Pantalla d'instruccions: cada xef diu que està llest; l'amfitrió pot començar igualment
+  socket.on('ready', () => {
+    if (room?.state !== 'intro') return;
+    room.ready.add(socket.id);
+    sendRoom(room);
+    checkReady(room);
+  });
+  socket.on('start', () => {
+    if (room?.state === 'intro' && room.hostId === socket.id) startGame(room, room.level);
   });
   socket.on('map', () => {
-    if (room && room.hostId === socket.id && room.state === 'over') { room.state = 'map'; sendRoom(room); }
+    if (room && room.hostId === socket.id && (room.state === 'over' || room.state === 'intro')) { room.state = 'map'; sendRoom(room); }
   });
 
   // Posició del xef: la valida el servidor (ha de ser terra i un moviment raonable)
@@ -269,12 +301,12 @@ io.on('connection', (socket) => {
   }
   socket.on('pos', applyPos);
   socket.on('grab', (m) => {
-    if (room?.state !== 'playing') return;
+    if (room?.state !== 'playing' || room.countdown > 0) return;
     applyPos(m);
     grab(room, room.players.get(socket.id), socket.id);
   });
   socket.on('use', (on, m) => {
-    if (room?.state !== 'playing') return;
+    if (room?.state !== 'playing' || room.countdown > 0) return;
     applyPos(m);
     room.players.get(socket.id).use = !!on;
   });
@@ -286,8 +318,10 @@ io.on('connection', (socket) => {
     room.order = room.order.filter((id) => id !== socket.id);
     if (room.players.size === 0) { rooms.delete(room.code); return; }
     if (room.hostId === socket.id) room.hostId = room.order[0];
+    room.ready?.delete(socket.id);
     toast(room.code, `${p?.name || 'Algú'} ha sortit de la cuina`);
     sendRoom(room);
+    checkReady(room);
   });
 });
 

@@ -13,18 +13,24 @@
     fish:     { name: 'Peix',      emoji: '🐟', prep: 'chop', color: ['#fb7185', '#ffe4e6'] },
     nori:     { name: 'Alga nori', emoji: '🟩', prep: null },
     cucumber: { name: 'Cogombre',  emoji: '🥒', prep: 'chop', color: ['#4d7c0f', '#d9f99d'] },
+    mushroom: { name: 'Bolets',    emoji: '🍄', prep: 'chop', color: ['#a8a29e', '#f5f5f4'] },
   };
-  const CRATES = { T: 'tomato', L: 'lettuce', B: 'bread', M: 'meat', D: 'dough', Q: 'cheese', R: 'rice', F: 'fish', N: 'nori', U: 'cucumber' };
+  const CRATES = { T: 'tomato', L: 'lettuce', B: 'bread', M: 'meat', D: 'dough', Q: 'cheese', R: 'rice', F: 'fish', N: 'nori', U: 'cucumber', H: 'mushroom' };
   const STATION_PREP = { K: 'chop', S: 'cook', O: 'bake' };
 
   // ---------- receptes ----------
   const RECIPES = [
-    { id: 'salad',      name: 'Amanida',              icon: '🥗', items: ['lettuce_chopped', 'tomato_chopped'], pts: 20, time: 60 },
-    { id: 'burger',     name: 'Hamburguesa',          icon: '🍔', items: ['bread', 'meat_cooked'], pts: 30, time: 70 },
-    { id: 'deluxe',     name: 'Hamburguesa completa', icon: '🍔', items: ['bread', 'lettuce_chopped', 'meat_cooked', 'tomato_chopped'], pts: 50, time: 85 },
-    { id: 'patomaquet', name: 'Pa amb tomàquet',      icon: '🥖', items: ['bread', 'tomato_chopped'], pts: 20, time: 55 },
-    { id: 'focaccia',   name: 'Focaccia',             icon: '🫓', items: ['cheese_chopped', 'dough_cooked'], pts: 35, time: 75 },
-    { id: 'margarita',  name: 'Pizza margarita',      icon: '🍕', items: ['cheese_chopped', 'dough_cooked', 'tomato_chopped'], pts: 50, time: 90 },
+    // Nivell 1: hamburgueses
+    { id: 'burger',     name: 'Hamburguesa clàssica',   icon: '🍔', items: ['bread', 'meat_cooked'], pts: 30, time: 70 },
+    { id: 'cheese',     name: 'Hamburguesa amb formatge', icon: '🍔', items: ['bread', 'cheese_chopped', 'meat_cooked'], pts: 40, time: 80 },
+    { id: 'green',      name: 'Hamburguesa amb enciam', icon: '🍔', items: ['bread', 'lettuce_chopped', 'meat_cooked'], pts: 40, time: 80 },
+    { id: 'deluxe',     name: 'Hamburguesa completa',   icon: '🍔', items: ['bread', 'lettuce_chopped', 'meat_cooked', 'tomato_chopped'], pts: 55, time: 90 },
+    // Nivell 2: pizzes
+    { id: 'marinara',   name: 'Pizza marinara',         icon: '🍕', items: ['dough_cooked', 'tomato_chopped'], pts: 30, time: 70 },
+    { id: 'quattro',    name: 'Pizza de formatge',      icon: '🍕', items: ['cheese_chopped', 'dough_cooked'], pts: 35, time: 75 },
+    { id: 'margarita',  name: 'Pizza margarita',        icon: '🍕', items: ['cheese_chopped', 'dough_cooked', 'tomato_chopped'], pts: 50, time: 90 },
+    { id: 'funghi',     name: 'Pizza de bolets',        icon: '🍕', items: ['cheese_chopped', 'dough_cooked', 'mushroom_chopped', 'tomato_chopped'], pts: 65, time: 100 },
+    // Nivell 3: sushi
     { id: 'sashimi',    name: 'Sashimi',              icon: '🍣', items: ['fish_chopped'], pts: 15, time: 50 },
     { id: 'nigiri',     name: 'Nigiri',               icon: '🍣', items: ['fish_chopped', 'rice_cooked'], pts: 30, time: 70 },
     { id: 'maki',       name: 'Maki de cogombre',     icon: '🍙', items: ['cucumber_chopped', 'nori', 'rice_cooked'], pts: 45, time: 85 },
@@ -35,10 +41,10 @@
   // Caixes: T tomàquet  L enciam  B pa  M carn  D massa  Q formatge  R arròs  F peix  N nori  U cogombre
   const LEVELS = [
     {
-      name: 'La Cantina', icon: '🍔', desc: 'Hamburgueses i amanides per començar.',
+      name: 'La Cantina', icon: '🍔', desc: 'Només hamburgueses: clàssica, amb formatge, amb enciam i completa.',
       theme: { floor: ['#f3e8d6', '#e7d9c4'], counter: '#b7793f' },
       map: [
-        'CCTCCLCCBCCMC',
+        'CQTCCLCCBCCMC',
         'C...........K',
         'C...........K',
         'P...CCCCC...C',
@@ -49,14 +55,14 @@
         'CCCCCCCCCCCCW',
       ],
       spawns: [[2.5, 2.5], [10.5, 2.5], [2.5, 6.5], [10.5, 6.5]],
-      recipes: ['salad', 'salad', 'burger', 'burger', 'deluxe'],
+      recipes: ['burger', 'burger', 'cheese', 'green', 'deluxe'],
       goal: 80, stars: [80, 160, 240], time: 150,
     },
     {
-      name: 'La Pizzeria', icon: '🍕', desc: 'Nou: forn ♨️ i formatge. Pizzes i pa amb tomàquet.',
+      name: 'La Pizzeria', icon: '🍕', desc: 'Només pizzes! Nou: forn ♨️, formatge i bolets.',
       theme: { floor: ['#fef2f2', '#fde2e2'], counter: '#9f5f3a' },
       map: [
-        'CCDCCQCCTCCBC',
+        'CCDCCQCCTCCHC',
         'C...........K',
         'C...........K',
         'P...CCOCC...C',
@@ -67,11 +73,11 @@
         'CCCCCCCCCCCCW',
       ],
       spawns: [[2.5, 2.5], [10.5, 2.5], [2.5, 6.5], [10.5, 6.5]],
-      recipes: ['patomaquet', 'patomaquet', 'focaccia', 'focaccia', 'margarita', 'margarita'],
+      recipes: ['marinara', 'marinara', 'quattro', 'margarita', 'margarita', 'funghi'],
       goal: 90, stars: [90, 170, 250], time: 150,
     },
     {
-      name: 'Sushi Bar', icon: '🍣', desc: 'Nou: arròs, peix, alga i cogombre. Cuina amb illes.',
+      name: 'Sushi Bar', icon: '🍣', desc: 'Només sushi: sashimi, nigiri i maki. Cuina amb illes.',
       theme: { floor: ['#ecfeff', '#d5f3f7'], counter: '#8b6b4a' },
       map: [
         'CCRCCFCCNCCUC',
@@ -89,7 +95,7 @@
       goal: 80, stars: [80, 150, 220], time: 150,
     },
     {
-      name: 'Festival Final', icon: '🎪', desc: 'Cuina partida en dos i receptes de tots els nivells!',
+      name: 'Festival Final', icon: '🎪', desc: 'Gran final: cuina partida en dos i els millors plats de cada cuina!',
       theme: { floor: ['#f5f3ff', '#e9e4fb'], counter: '#7c5a3a' },
       map: [
         'CTCLCBCMCDCQC',
@@ -103,7 +109,7 @@
         'CCRCFCCCCCCXW',
       ],
       spawns: [[3, 2.5], [9, 2.5], [3, 6.5], [9, 6.5]],
-      recipes: ['salad', 'burger', 'burger', 'margarita', 'nigiri', 'nigiri'],
+      recipes: ['burger', 'cheese', 'margarita', 'marinara', 'nigiri', 'sashimi'],
       goal: 100, stars: [100, 190, 280], time: 180,
     },
   ];

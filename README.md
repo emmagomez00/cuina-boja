@@ -9,27 +9,37 @@ Joc **cooperatiu de cuina multijugador online**, en temps real. **De 1 a 4 xefs*
 4. El progrés (nivells desbloquejats i millors puntuacions) **es guarda al dispositiu** de qui obre la cuina.
 
 ## Nivells
-| # | Cuina | Novetat | Receptes | Objectiu |
+Cada cuina només serveix plats del seu tipus, amb diverses variants.
+
+| # | Cuina | Entorn 3D | Plats | Objectiu |
 |---|---|---|---|---|
-| 1 | 🍔 **La Cantina** | Tallar 🔪 i fogó 🔥 | Amanida, Hamburguesa, Hamburguesa completa | 80 punts |
-| 2 | 🍕 **La Pizzeria** | **Forn ♨️**, massa i formatge | Pa amb tomàquet, Focaccia, Pizza margarita | 90 punts |
-| 3 | 🍣 **Sushi Bar** | Arròs, peix, alga nori, cogombre. Cuina amb illes | Sashimi, Nigiri, Maki de cogombre | 80 punts |
-| 4 | 🎪 **Festival Final** | **Cuina partida** en dos: cal passar-se el menjar | Amanida, Hamburguesa, Pizza margarita, Nigiri | 100 punts |
+| 1 | 🍔 **La Cantina** | Jardí | Hamburguesa clàssica, amb formatge, amb enciam i completa | 80 punts |
+| 2 | 🍕 **La Pizzeria** | Plaça amb llimoners, **forn ♨️** | Pizza marinara, de formatge, margarita i de bolets | 90 punts |
+| 3 | 🍣 **Sushi Bar** | Sobre l'aigua, amb nenúfars | Sashimi, Nigiri, Maki de cogombre | 80 punts |
+| 4 | 🎪 **Festival Final** | Festa amb banderetes; **cuina partida** | Els millors plats de cada cuina | 100 punts |
 
 ### Receptes
 | Plat | Ingredients | Punts |
 |---|---|---|
-| 🥗 Amanida | enciam tallat + tomàquet tallat | 20 |
-| 🍔 Hamburguesa | pa + carn cuita | 30 |
-| 🍔 Hamburguesa completa | pa + carn cuita + enciam tallat + tomàquet tallat | 50 |
-| 🥖 Pa amb tomàquet | pa + tomàquet tallat | 20 |
-| 🫓 Focaccia | massa al forn + formatge ratllat | 35 |
-| 🍕 Pizza margarita | massa al forn + tomàquet tallat + formatge ratllat | 50 |
+| 🍔 Hamburguesa clàssica | pa + carn cuita | 30 |
+| 🍔 Hamburguesa amb formatge | pa + carn cuita + formatge | 40 |
+| 🍔 Hamburguesa amb enciam | pa + carn cuita + enciam | 40 |
+| 🍔 Hamburguesa completa | pa + carn cuita + enciam + tomàquet | 55 |
+| 🍕 Pizza marinara | massa al forn + tomàquet | 30 |
+| 🍕 Pizza de formatge | massa al forn + formatge | 35 |
+| 🍕 Pizza margarita | massa al forn + tomàquet + formatge | 50 |
+| 🍕 Pizza de bolets | massa al forn + tomàquet + formatge + bolets | 65 |
 | 🍣 Sashimi | peix tallat | 15 |
 | 🍣 Nigiri | arròs cuit + peix tallat | 30 |
 | 🍙 Maki de cogombre | arròs cuit + alga nori + cogombre tallat | 45 |
 
-Si serviu ràpid hi ha propina, de fins a un 50% més. Cada comanda que caduca resta 10 punts.
+Els ingredients que es tallen (tomàquet, enciam, formatge, peix, cogombre, bolets) cal tallar-los abans. Si serviu ràpid hi ha propina, de fins a un 50% més. Cada comanda que caduca resta 10 punts.
+
+### Abans de cada partida
+Surt una pantalla **«Com es juga»** amb els passos, les receptes del nivell (amb com es prepara cada ingredient), els controls i l'objectiu. La partida comença quan tots els xefs han premut **«Estic llest»** (o l'amfitrió prem «Començar ja»), amb un compte enrere 3, 2, 1.
+
+### So
+Música i efectes generats amb Web Audio (sense fitxers): música alegre durant la partida, **música intensa als últims 30 segons**, i sons en entregar una comanda, en perdre-la, en cremar-se el menjar, en guanyar o perdre el nivell. Botó 🔊 per silenciar.
 
 ### Estacions
 - **Caixes:** donen ingredients. El pa i l'alga ja estan llestos: si portes un plat, van directes al plat.
@@ -49,6 +59,11 @@ Si serviu ràpid hi ha propina, de fins a un 50% més. Cada comanda que caduca r
 - En entrar, el joc demana **pantalla completa** i intenta **bloquejar l'orientació en horitzontal**. Android ho permet.
 - Si el navegador no ho permet (iPhone) i el mòbil està en vertical, el mapa, la partida i els resultats **es giren 90° amb CSS**. El joystick també es gira perquè el moviment del dit encaixi amb el joc.
 - A la partida, les comandes van en una columna a l'esquerra, i el joystick i els botons queden a sota i a la dreta, sense tapar la cuina.
+
+## Gràfics 3D
+- **Three.js** (servit des de `node_modules`), amb ombres i llums: cada cuina té un entorn propi (jardí, plaça, aigua, festival), un edifici al fons, fanals i decorats.
+- Cada xef porta un anell del seu color; sobre els plats surten bombolles amb el que porten; barres de progrés en tallar, cuinar i enfornar.
+- El disseny és propi, inspirat en el gènere de jocs de cuina cooperatius.
 
 ## Arquitectura
 ```

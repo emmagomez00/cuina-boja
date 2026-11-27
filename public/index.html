@@ -53,16 +53,57 @@
     </div>
   </section>
 
+  <!-- Instruccions (abans de cada partida) -->
+  <section id="intro" class="screen landscape">
+    <div class="intro">
+      <header class="intro-head">
+        <div>
+          <p id="intro-level" class="eyebrow"></p>
+          <h2>Com es juga 📖</h2>
+        </div>
+        <p id="intro-goal" class="intro-goal"></p>
+      </header>
+      <div class="intro-cols">
+        <div class="icol">
+          <h3>Pas a pas</h3>
+          <ol id="intro-steps" class="steps"></ol>
+        </div>
+        <div class="icol">
+          <h3>Receptes d'aquesta cuina</h3>
+          <p id="intro-desc" class="idesc"></p>
+          <ul id="intro-recipes" class="irecipes"></ul>
+          <p class="legend">🔪 tallar · 🔥 fogó · ♨️ forn</p>
+        </div>
+        <div class="icol">
+          <h3>Controls</h3>
+          <ul id="intro-controls" class="steps"></ul>
+          <p id="intro-tip" class="tip"></p>
+        </div>
+      </div>
+      <footer class="intro-foot">
+        <ul id="intro-players" class="chips"></ul>
+        <div class="intro-btns">
+          <button id="btn-intro-map" class="btn">🗺️ Mapa</button>
+          <button id="btn-start" class="btn">Començar ja ▶</button>
+          <button id="btn-ready" class="btn primary">Entesos, estic llest! ✅</button>
+        </div>
+      </footer>
+    </div>
+  </section>
+
   <!-- Joc -->
   <section id="game" class="screen landscape">
     <aside class="side">
       <div class="side-stats">
-        <div class="score">🪙 <b id="score">0</b><small id="goal"></small></div>
+        <div class="score"><span class="coin">🪙</span><div><b id="score">0</b><small id="goal"></small></div></div>
         <div class="timer" id="timer">3:00</div>
       </div>
+      <div class="tbar"><i id="tbar"></i></div>
       <div id="orders" class="orders"></div>
     </aside>
     <div class="stage"><canvas id="canvas"></canvas></div>
+    <button id="mute" class="mute" title="So">🔊</button>
+    <div id="countdown" class="countdown"></div>
     <div id="toasts" class="toasts"></div>
     <div id="keys-help" class="keys-help">WASD / fletxes: moure · <b>ESPAI</b>: agafar / deixar · <b>F</b> (mantenir): tallar</div>
     <div id="touch" class="touch">
@@ -94,6 +135,6 @@
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="shared.js"></script>
-  <script src="client.js"></script>
+  <script type="module" src="client.js"></script>
 </body>
 </html>
