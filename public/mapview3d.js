@@ -161,8 +161,11 @@ export function createMapView(canvas, overlay, onSelect) {
   });
 
   // El xef del jugador camina pel camí fins al nivell triat
-  let chef = null, chefKey = '', chefT = 0, chefFrom = 0, chefTo = 0;
-  const nodeT = NODES.map((_, i) => i / (NODES.length - 1));
+  // El xef del jugador camina lliurement per l'illa (tecles, o tocant el terra)
+  let chef = null, chefKey = '';
+  const cp = new THREE.Vector2(), walkTo = { on: false, x: 0, z: 0 }, input = { x: 0, z: 0 };
+  let moving = false, toastT = 0, follow = false;
+  const onIsland = (x, z) => (x / 10.6) ** 2 + (z / 5.3) ** 2 <= 1;
 
   let vw = 1, vh = 1;
   function resize(w, h) {
@@ -199,30 +202,47 @@ export function createMapView(canvas, overlay, onSelect) {
   const pts = new Map();
   let pinch = null;
   canvas.style.touchAction = 'none';
-  canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture?.(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: wantZoom }; } });
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.1), hit = new THREE.Vector3();
+  let tap = null;
+  function tapWalk(e) {
+    const r = canvas.getBoundingClientRect();
+    let u = (e.clientX - r.left) / r.width, w = (e.clientY - r.top) / r.height;
+    if (rotated.matches) [u, w] = [(e.clientY - r.top) / r.height, (r.right - e.clientX) / r.width];   // pantalla girada amb CSS
+    ndc.set(u * 2 - 1, -(w * 2 - 1)); ray.setFromCamera(ndc, camera);
+    if (!ray.ray.intersectPlane(ground, hit)) return;
+    let x = hit.x, z = hit.z;
+    const k = Math.sqrt((x / 10.6) ** 2 + (z / 5.3) ** 2); if (k > 1) { x /= k; z /= k; }
+    Object.assign(walkTo, { on: true, x, z }); follow = true; hint.classList.add('gone');
+  }
+  canvas.addEventListener('pointerdown', (e) => { tap = pts.size ? null : { x: e.clientX, y: e.clientY, t: performance.now() }; canvas.setPointerCapture?.(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: wantZoom }; } });
   canvas.addEventListener('pointermove', (e) => {
     const p = pts.get(e.pointerId); if (!p) return;
     let dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
     if (pts.size === 2 && pinch) { const [a, b] = [...pts.values()]; setZoom(pinch.z * pinch.d / Math.max(20, Math.hypot(a.x - b.x, a.y - b.y))); return; }
     if (rotated.matches) [dx, dy] = [dy, -dx];         // la pantalla està girada amb CSS
     const k = (camDist * zoom * 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / vh;
+    if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 10) return;
+    tap = null; follow = false;
     panGoal.x -= dx * k; panGoal.z -= (dy * k) / Math.sin(1.12); clampPan();
     hint.classList.add('gone');
   });
-  const up = (e) => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; };
+  const up = (e) => {
+    if (tap && e.type === 'pointerup' && pts.size === 1 && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 10 && performance.now() - tap.t < 450) tapWalk(e);
+    tap = null; pts.delete(e.pointerId); if (pts.size < 2) pinch = null;
+  };
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); setZoom(wantZoom * Math.exp(e.deltaY * 0.0012)); hint.classList.add('gone'); }, { passive: false });
   const zoomBox = document.createElement('div'); zoomBox.className = 'map-zoom';
   [['＋', 'Apropa', () => setZoom(wantZoom * 0.75)], ['－', 'Allunya', () => setZoom(wantZoom / 0.75)], ['⤢', 'Veure tot el mapa', () => { setZoom(1); panGoal.set(0, 0, 0); }]].forEach(([t, title, fn]) => {
     const b = document.createElement('button'); b.textContent = t; b.title = title; b.setAttribute('aria-label', title); b.onclick = fn; zoomBox.appendChild(b);
   });
-  const hint = document.createElement('div'); hint.className = 'map-hint'; hint.textContent = '✋ Arrossega per moure\'t pel mapa · pinça o roda per fer zoom';
+  const hint = document.createElement('div'); hint.className = 'map-hint'; hint.textContent = '🚶 Camina amb WASD / fletxes o tocant el terra · ✋ arrossega per moure el mapa';
   overlay.append(zoomBox, hint);
   const focusNode = (i) => { const [x, z] = NODES[i]; panGoal.set(x - target.x, 0, z - target.z + 0.6); clampPan(); };
 
   let state = null;
   function update(s) {
-    if (s.selected !== lastSel) { lastSel = s.selected; if (wantZoom < 0.95) focusNode(s.selected); }
+    if (s.selected !== lastSel) { lastSel = s.selected; if (wantZoom < 0.95 && !follow) focusNode(s.selected); }
     state = s;
     s.progress && LEVELS.forEach((l, i) => {
       const locked = i > s.progress.unlocked;
@@ -239,12 +259,47 @@ export function createMapView(canvas, overlay, onSelect) {
     });
     if (s.chef) {
       const key = `${s.chef.chef}|${s.chef.name}|${JSON.stringify(s.chef.look)}`;
-      if (key !== chefKey) { if (chef) scene.remove(chef.root); chef = makeChef(s.chef, true); chef.root.scale.setScalar(1.3); scene.add(chef.root); chefKey = key; chefFrom = chefTo = nodeT[s.selected]; chefT = 1; }
-      if (nodeT[s.selected] !== chefTo) { chefFrom = currentT(); chefTo = nodeT[s.selected]; chefT = 0; }
+      if (key !== chefKey) {
+        const first = !chef;
+        if (chef) scene.remove(chef.root);
+        chef = makeChef(s.chef, true); chef.root.scale.setScalar(1.3); scene.add(chef.root); chefKey = key;
+        if (first) { const [x, z] = NODES[s.selected]; cp.set(x, z + 1.0); }
+      }
+      // Triat amb el botó de l'etiqueta: el xef hi camina sol
+      const [x, z] = NODES[s.selected];
+      if (Math.hypot(cp.x - x, cp.y - z) > 1.6) Object.assign(walkTo, { on: true, x, z: z + 1.0 });
     }
   }
-  function currentT() { return chefFrom + (chefTo - chefFrom) * ease(Math.min(1, chefT)); }
-  const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+  const nearestNode = () => { let best = -1, bd = 1e9; NODES.forEach(([x, z], i) => { const d = Math.hypot(cp.x - x, cp.y - z); if (d < bd) { bd = d; best = i; } }); return [best, bd]; };
+  function stepChef(dt, now) {
+    let dx = input.x, dz = input.z;
+    if (dx || dz) { walkTo.on = false; follow = true; hint.classList.add('gone'); }
+    else if (walkTo.on) {
+      dx = walkTo.x - cp.x; dz = walkTo.z - cp.y;
+      if (Math.hypot(dx, dz) < 0.08) { walkTo.on = false; dx = dz = 0; }
+    }
+    const d = Math.hypot(dx, dz);
+    moving = d > 0.001;
+    if (!moving) return;
+    const sp = 3.4 * dt * Math.min(1, d > 1 ? 1 : (input.x || input.z) ? d : Math.max(0.35, d));
+    let nx = cp.x + (dx / d) * sp, nz = cp.y + (dz / d) * sp;
+    // Les casetes són sòlides (i els nivells bloquejats encara més)
+    NODES.forEach(([x, z], i) => {
+      const r = state && i > state.progress.unlocked ? 1.45 : 0.8;
+      const ox = nx - x, oz = nz - z, od = Math.hypot(ox, oz);
+      if (od < r) {
+        if (od < 1e-4) { nx = x; nz = z + r; } else { nx = x + (ox / od) * r; nz = z + (oz / od) * r; }
+        if (r > 1 && now > toastT) { toastT = now + 2500; onSelect(i); }
+      }
+    });
+    if (!onIsland(nx, nz)) { const k = Math.sqrt((nx / 10.6) ** 2 + (nz / 5.3) ** 2); nx /= k; nz /= k; }
+    chef.body.rotation.y = Math.atan2(nx - cp.x, nz - cp.y) || chef.body.rotation.y;
+    if (Math.hypot(nx - cp.x, nz - cp.y) < sp * 0.15 && !(input.x || input.z)) walkTo.on = false;   // encallat
+    cp.set(nx, nz);
+    // En arribar a una caseta, es tria aquell nivell
+    const [i, bd] = nearestNode();
+    if (bd < 1.55 && state && i !== state.selected && i <= state.progress.unlocked) onSelect(i);
+  }
 
   const v = new THREE.Vector3();
   let last = performance.now();
@@ -261,14 +316,14 @@ export function createMapView(canvas, overlay, onSelect) {
     camera.lookAt(look);
     // Xef caminant
     if (chef) {
-      const moving = chefT < 1;
-      chefT = Math.min(1, chefT + dt / (0.6 + Math.abs(chefTo - chefFrom) * 2.2));
-      const t = currentT(), p = curve.getPoint(Math.max(0, Math.min(1, t)));
-      const ahead = curve.getPoint(Math.max(0, Math.min(1, t + (chefTo >= chefFrom ? 0.01 : -0.01))));
-      chef.root.position.set(p.x, 0.12 + (moving ? Math.abs(Math.sin(now / 80)) * 0.12 : Math.abs(Math.sin(now / 300)) * 0.04), p.z + (moving ? 0 : 1.0));
+      stepChef(dt, now);
+      const onPlat = NODES.some(([x, z]) => Math.hypot(cp.x - x, cp.y - z) < 1.3);
+      chef.root.position.set(cp.x, (onPlat ? 0.22 : 0.12) + (moving ? Math.abs(Math.sin(now / 80)) * 0.12 : Math.abs(Math.sin(now / 300)) * 0.04), cp.y);
       if (chef.eyes) chef.eyes.scale.y = now % 3700 < 120 ? 0.12 : 1;
-      if (moving) chef.body.rotation.y = Math.atan2(ahead.x - p.x, ahead.z - p.z);
-      else chef.body.rotation.y *= 0.9;
+      if (!moving) chef.body.rotation.y *= 0.92;
+      if (chef.legs) chef.legs.forEach((l, k) => (l.rotation.x = moving ? Math.sin(now / 90 + k * Math.PI) * 0.6 : 0));
+      // La càmera segueix el xef mentre camina (si estem apropats)
+      if (moving && follow && wantZoom < 0.95) { panGoal.set(cp.x - target.x, 0, cp.y - target.z + 0.4); clampPan(); }
     }
     renderer.render(scene, camera);
     // Col·loca les etiquetes HTML sobre les casetes (en coordenades del canvas, que no es veuen afectades per la rotació CSS)
@@ -278,5 +333,8 @@ export function createMapView(canvas, overlay, onSelect) {
       labels[i].style.top = `${((1 - v.y) / 2) * vh}px`;
     });
   }
-  return { render, resize, update };
+  // Entrada del teclat (des del client): direcció en coordenades del mapa
+  function move(x, z) { input.x = x; input.z = z; }
+  const atSelected = () => state && Math.hypot(cp.x - NODES[state.selected][0], cp.y - NODES[state.selected][1]) < 1.8;
+  return { render, resize, update, move, atSelected, debug: () => ({ cp: [cp.x, cp.y], walkTo: { ...walkTo }, input: { ...input }, moving, follow }) };
 }

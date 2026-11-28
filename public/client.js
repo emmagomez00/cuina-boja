@@ -299,6 +299,12 @@ const setUse = (on) => { if (on !== useOn) { useOn = on; socket.emit('use', on, 
 // Enviem la posició amb l'acció perquè el servidor faci servir on mirem ara mateix
 const grab = () => { if (local) { socket.emit('grab', local); sfx('grab'); if (isTouch) navigator.vibrate?.(15); } };
 addEventListener('keydown', (e) => {
+  if (room?.state === 'map') {
+    if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || $('custom').classList.contains('open')) return;
+    if (MOVE[e.code]) { keys[e.code] = true; e.preventDefault(); }
+    if ((e.code === 'Space' || e.code === 'Enter') && !e.repeat && $('play') && mapView.atSelected()) { e.preventDefault(); $('play').click(); }
+    return;
+  }
   if (room?.state !== 'playing') return;
   if (MOVE[e.code]) { keys[e.code] = true; e.preventDefault(); }
   if ((e.code === 'Space' || e.code === 'KeyE') && !e.repeat) { e.preventDefault(); grab(); }
@@ -447,8 +453,13 @@ function loop(now) {
     try { view.render(game, { me, room, local, remotes, now }); }
     catch (e) { if (renderErr++ < 3) { console.error(e); toast('Error gràfic: ' + e.message, 'bad'); socket.emit('clientError', e.stack || e.message); } }
   }
-  if (room?.state === 'map') try { mapView.render(now); } catch (e) { if (renderErr++ < 3) socket.emit('clientError', e.stack || e.message); }
+  if (room?.state === 'map') try {
+    let mx = 0, mz = 0;
+    for (const k in MOVE) if (keys[k]) { mx += MOVE[k][0]; mz += MOVE[k][1]; }
+    const ml = Math.hypot(mx, mz); mapView.move(ml ? mx / ml : 0, ml ? mz / ml : 0);
+    mapView.render(now);
+  } catch (e) { if (renderErr++ < 3) socket.emit('clientError', e.stack || e.message); }
 }
 requestAnimationFrame(loop);
 // Per a proves automàtiques des de la consola
-window.__cuina = { get local() { return local; }, get game() { return game; }, get room() { return room; }, audioState };
+window.__cuina = { mapView, get local() { return local; }, get game() { return game; }, get room() { return room; }, audioState };
