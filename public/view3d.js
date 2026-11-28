@@ -1,4 +1,4 @@
-// Cuina Boja — vista 3D amb Three.js (estil de dibuixos animats, disseny propi)
+// Cooking — vista 3D amb Three.js (estil de dibuixos animats, disseny propi)
 // Coordenades: el joc treballa en caselles (x, y). En 3D, x → x, y → z, i l'alçada és y.
 import * as THREE from '/vendor/three/three.module.js';
 

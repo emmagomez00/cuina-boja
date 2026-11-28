@@ -1,4 +1,4 @@
-// Cuina Boja — client (mòdul ES: carrega la vista 3D)
+// Cooking — client (mòdul ES: carrega la vista 3D)
 import { createChefPreview } from './view3d.js';
 import { createView } from './view3d.js';
 import { createMapView } from './mapview3d.js';

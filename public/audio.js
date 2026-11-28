@@ -1,4 +1,4 @@
-// Cuina Boja — so: música i efectes generats amb Web Audio (sense fitxers d'àudio)
+// Cooking — so: música i efectes generats amb Web Audio (sense fitxers d'àudio)
 // Música original: progressió alegre durant la partida i una versió ràpida i tensa als últims segons.
 
 let ac = null, master = null, musicGain = null, sfxGain = null;

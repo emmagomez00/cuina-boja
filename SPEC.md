@@ -1,4 +1,4 @@
-# Especificació · Cuina Boja
+# Especificació · Cooking
 
 **Joc cooperatiu de cuina multijugador online, en temps real, amb mapa de nivells**
 Hackató · Tecnologies Intel·ligents i Arquitectura d'Empresa · UAB · Curs 2026–27

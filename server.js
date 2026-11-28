@@ -1,4 +1,4 @@
-// Cuina Boja — servidor. És l'àrbitre del món: objectes, fogons, forns, comandes, punts i progrés de nivells.
+// Cooking — servidor. És l'àrbitre del món: objectes, fogons, forns, comandes, punts i progrés de nivells.
 // Cada client mou el seu xef i envia la posició; les accions (agafar, tallar) les resol el servidor.
 const path = require('path');
 const http = require('http');
@@ -449,4 +449,4 @@ io.on('connection', (socket) => {
 // Un error en una sala no ha de tombar el servidor de tothom durant la demo
 process.on('uncaughtException', (err) => console.error('Error no controlat:', err));
 
-server.listen(PORT, () => console.log(`Cuina Boja a http://localhost:${PORT}`));
+server.listen(PORT, () => console.log(`Cooking a http://localhost:${PORT}`));

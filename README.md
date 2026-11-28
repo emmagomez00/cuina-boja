@@ -1,4 +1,4 @@
-# 🍳 Cuina Boja
+# 🍳 Cooking
 
 Joc **cooperatiu de cuina multijugador online**, en temps real. **De 1 a 4 xefs** comparteixen una cuina: preparen ingredients, cuinen, emplaten i serveixen les comandes abans que caduquin. Hi ha un **mapa amb 4 nivells**: si l'equip arriba a l'objectiu de punts, es desbloqueja una cuina nova amb receptes noves. Fet per a la Hackató TIAE (UAB).
 

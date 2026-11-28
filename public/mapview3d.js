@@ -1,4 +1,4 @@
-// Cuina Boja — mapa de nivells en 3D: una illa amb un camí i una caseta per a cada cuina
+// Cooking — mapa de nivells en 3D: una illa amb un camí i una caseta per a cada cuina
 import { sprite, bubbleTex, THREE, tree, bush, lantern, lilyPad, bunting, makeChef, mat, mesh, box, cyl, ball, at, waterTex, grassTex, roofTex, brickTex, woodTex, stoneTex } from './view3d.js';
 
 const { LEVELS, HAZARDS } = window.SHARED;

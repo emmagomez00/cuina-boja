@@ -1,8 +1,12 @@
 :root {
   --bg: #3b1d0e; --card: #fffaf0; --ink: #2b1a10; --muted: #8b7262;
   --a1: #ef4444; --a2: #f59e0b; --ok: #16a34a;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: "Fredoka", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --display: "Lilita One", "Fredoka", system-ui, sans-serif;
 }
+/* Tipografia: Lilita One per a títols i botons, Fredoka per al text */
+h1, h2, h3, .btn, button { font-family: var(--display); font-weight: 400; font-synthesis: none; letter-spacing: .3px; }
+input { font-family: inherit; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; overflow: hidden; }
 body { color: var(--ink); background:
@@ -23,8 +27,15 @@ body { color: var(--ink); background:
 
 .card { background: var(--card); border-radius: 22px; padding: 24px; width: 100%; max-width: 420px; box-shadow: 0 24px 60px rgba(0,0,0,.45); }
 .big-emoji { font-size: 40px; text-align: center; }
-.logo { margin: 4px 0 0; text-align: center; font-size: 46px; font-weight: 900; letter-spacing: -1px; }
-.logo span { color: var(--a1); }
+/* Logotip: paella dibuixada + lletres que boten, amb degradat i contorn */
+.logo-mark { display: block; width: 84px; height: 84px; margin: 0 auto -6px; filter: drop-shadow(0 4px 0 rgba(0,0,0,.18)); animation: mark-bob 3s ease-in-out infinite; }
+@keyframes mark-bob { 50% { transform: translateY(-4px) rotate(-3deg); } }
+.logo { margin: 4px 0 0; text-align: center; font-family: var(--display); font-size: 62px; font-weight: 400; line-height: 1; letter-spacing: 1px; }
+.logo span { display: inline-block; background: linear-gradient(180deg, #fde047 0%, #f97316 55%, #dc2626 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  -webkit-text-stroke: 2px #7c2d12; paint-order: stroke fill; filter: drop-shadow(0 4px 0 #7c2d12); transform: rotate(var(--r, 0deg)) translateY(var(--y, 0)); }
+.logo span:nth-child(odd) { --r: -6deg; --y: 2px; }
+.logo span:nth-child(even) { --r: 5deg; --y: -3px; }
+.logo span:nth-child(2), .logo span:nth-child(3) { color: transparent; }
 .tagline { text-align: center; color: var(--muted); margin: 6px 0 20px; }
 /* Pantalla inicial apaïsada: marca a l'esquerra i formulari a la dreta */
 .home-card { max-width: 780px; display: grid; grid-template-columns: 1fr 1fr; gap: 26px; align-items: center; padding: 22px 26px; }
@@ -32,8 +43,8 @@ body { color: var(--ink); background:
 .home-card .tagline { margin-bottom: 8px; }
 .feat { margin: 0; font-weight: 800; color: #9a3412; font-size: 14px; }
 .compact .home-card { padding: 14px 20px; gap: 18px; }
-.compact .home-card .big-emoji { font-size: 30px; }
-.compact .home-card .logo { font-size: 36px; }
+.compact .home-card .logo-mark { width: 60px; height: 60px; }
+.compact .home-card .logo { font-size: 46px; }
 .compact .home-card .tagline { font-size: 13px; margin: 4px 0 6px; }
 .compact .home-card label { margin-bottom: 8px; }
 .compact .home-card input { padding: 9px 12px; }

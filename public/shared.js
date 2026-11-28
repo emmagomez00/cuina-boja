@@ -1,4 +1,4 @@
-// Cuina Boja — dades compartides entre servidor i client
+// Cooking — dades compartides entre servidor i client
 (function (root) {
   // ---------- ingredients ----------
   // prep: com es prepara (chop = tallar a 🔪, cook = fogó 🔥, bake = forn ♨️, null = ja està llest)
